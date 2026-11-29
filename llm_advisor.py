@@ -44,7 +44,7 @@ DEFAULT_MODELS = {
     "groq": os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
     "groq_alt": os.environ.get("GROQ_MODEL_ALT", "qwen/qwen3.8-27b"),
     "gemini": os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite"),
-    "openrouter": os.environ.get("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"),
+    "openrouter": os.environ.get("OPENROUTER_MODEL", "openrouter/free"),
 }
 
 SYSTEM = (
