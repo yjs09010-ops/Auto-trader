@@ -924,6 +924,7 @@
   $("btnReset").addEventListener("click", () => {
     if (!S.ready) return;
     resetRun(false);
+    setPlaying(true);
     renderUI(); drawChart(performance.now()); drawSpark();
     toast("학습을 처음부터 다시 시작합니다");
   });
