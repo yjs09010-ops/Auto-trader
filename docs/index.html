@@ -595,6 +595,7 @@
     const tickEvery = Math.max(8, Math.round(show / 6));
     for (let i = start; i <= end; i += tickEvery) {
       const x = X(i) + barW / 2;
+      if (x < 22 || x > w - padR - 12) continue;
       cctx.strokeStyle = "rgba(120,150,180,.07)";
       cctx.beginPath(); cctx.moveTo(Math.round(x) + .5, padT); cctx.lineTo(Math.round(x) + .5, padT + plotH); cctx.stroke();
       cctx.fillText(kstLabel(S.C[i][0], barW > 5), x, h - 5);
@@ -648,14 +649,16 @@
       cctx.lineWidth = 1;
       cctx.beginPath(); cctx.moveTo(padL, y); cctx.lineTo(w - padR, y); cctx.stroke();
       cctx.restore();
-      // 라벨
+      // 라벨은 차트 안쪽 우측 정렬 (축 눈금 숫자와 섞이지 않게)
       cctx.font = "9px ui-monospace, monospace";
-      const tw = cctx.measureText(L.t).width + 8;
-      cctx.fillStyle = "rgba(6,10,15,.88)";
-      cctx.fillRect(w - padR + 1, y - 6, tw, 12);
+      const tw = cctx.measureText(L.t).width + 10;
+      const lx = w - padR - 4;
+      cctx.fillStyle = "rgba(6,10,15,.9)";
+      cctx.fillRect(lx - tw, y - 6.5, tw, 13);
       cctx.fillStyle = L.c;
+      cctx.textAlign = "right";
+      cctx.fillText(L.t, lx - 5, y + 3.5);
       cctx.textAlign = "left";
-      cctx.fillText(L.t, w - padR + 5, y + 3.5);
     }
 
     // 현재가 태그
@@ -794,7 +797,7 @@
     } else {
       side.className = "side F";
       side.textContent = "FLAT";
-      $("posLev").textContent = "다음 신호 대기";
+      $("posLev").textContent = S.mode === "oos" ? "학습된 정책: 관망" : "다음 신호 대기";
       $("posSl").textContent = "—";
       $("posTp").textContent = "—";
       $("posPnl").textContent = "—";
