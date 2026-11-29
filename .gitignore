@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+data/
+outputs/cache/
+logs/*.log
+state/

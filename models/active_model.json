@@ -1,0 +1,173 @@
+{
+  "status": "CASH_OBSERVE",
+  "generated_at": "2026-11-29T06:22:54.408786+00:00",
+  "initial_equity": 10000.0,
+  "currency": "USD",
+  "data_start": "2024-11-27",
+  "data_end": "2026-11-27",
+  "margin_mode": "isolated",
+  "gate": {
+    "min_tstat": 1.8,
+    "min_profit_factor": 1.15,
+    "max_drawdown_pct": 25.0,
+    "min_positive_fold_pct": 55.0,
+    "min_trades": 50
+  },
+  "fees": {
+    "maker_bps": 2.0,
+    "taker_bps": 5.0,
+    "slippage_bps": 1.0,
+    "mmr": 0.005
+  },
+  "emergency": {
+    "max_dd_pct": 0.0,
+    "daily_loss_pct": 0.0
+  },
+  "models": {},
+  "shadow_models": {
+    "BTCUSDT": {
+      "policy": {
+        "tf": "1h",
+        "entry_thr": 1.0,
+        "leverage": 2.0,
+        "stop_type": "atr",
+        "stop_val": 3.0,
+        "tp_type": "pct",
+        "tp_val": 2.0,
+        "trail_atr": 5.0,
+        "max_hold": 24,
+        "intraday_flat": true,
+        "reversal_exit": true,
+        "edge_sign": -1,
+        "horizon": 24,
+        "model": "gbr_edge",
+        "meta": {}
+      },
+      "policy_str": "1h thr=1 lev=2x flip SL=atr3 TP=pct2 trail=5 hold=24 intraday rev",
+      "validation": {
+        "trades": 82,
+        "win_rate": 62.19512195121951,
+        "profit_factor": 1.7403520329651625,
+        "net_return_pct": 84.72351200525753,
+        "net_profit_usd": 8472.351200525754,
+        "ending_equity": 18472.351200525754,
+        "max_dd_pct": -31.833595305746442,
+        "max_dd_usd": -7273.0771358712245,
+        "tstat": 2.1435440689356784,
+        "avg_ret_pct": 0.8454225919075621,
+        "sharpe": 6.317988036615985,
+        "long_pct": 1.2195121951219512,
+        "avg_bars": 8.414634146341463,
+        "liquidations": 0,
+        "avg_leverage": 2.0
+      },
+      "trained_until": "2026-11-27 23:45:00+00:00",
+      "model_path": "/workspace/auto-trader/models/BTCUSDT_1h_edge.pkl"
+    },
+    "ETHUSDT": {
+      "policy": {
+        "tf": "1h",
+        "entry_thr": 1.0,
+        "leverage": 2.0,
+        "stop_type": "atr",
+        "stop_val": 3.0,
+        "tp_type": "pct",
+        "tp_val": 2.0,
+        "trail_atr": 5.0,
+        "max_hold": 24,
+        "intraday_flat": true,
+        "reversal_exit": true,
+        "edge_sign": -1,
+        "horizon": 24,
+        "model": "gbr_edge",
+        "meta": {}
+      },
+      "policy_str": "1h thr=1 lev=2x flip SL=atr3 TP=pct2 trail=5 hold=24 intraday rev",
+      "validation": {
+        "trades": 94,
+        "win_rate": 68.08510638297872,
+        "profit_factor": 2.0296989979758044,
+        "net_return_pct": 179.9508610577518,
+        "net_profit_usd": 17995.086105775183,
+        "ending_equity": 27995.086105775183,
+        "max_dd_pct": -21.803416294610045,
+        "max_dd_usd": -6225.678737210161,
+        "tstat": 3.1358307778828247,
+        "avg_ret_pct": 1.211699222494365,
+        "sharpe": 7.171680332996497,
+        "long_pct": 2.127659574468085,
+        "avg_bars": 6.457446808510638,
+        "liquidations": 0,
+        "avg_leverage": 2.0
+      },
+      "trained_until": "2026-11-27 23:45:00+00:00",
+      "model_path": "/workspace/auto-trader/models/ETHUSDT_1h_edge.pkl"
+    }
+  },
+  "candidates": [
+    {
+      "symbol": "BTCUSDT",
+      "trades": 1248.0,
+      "win_rate": 52.56410256410257,
+      "profit_factor": 1.0035913378643722,
+      "net_return_pct": -72.71895710695038,
+      "net_profit_usd": -7271.895710695038,
+      "ending_equity": 2728.104289304961,
+      "max_dd_pct": -88.6240796763609,
+      "max_dd_usd": -20690.662375886892,
+      "tstat": 0.04189212462780317,
+      "sharpe": -0.282607042146497,
+      "positive_fold_pct": 38.095238095238095,
+      "folds": 21.0,
+      "folds_with_trades": 21.0,
+      "liquidations": 0.0,
+      "avg_leverage": 2.073717948717949,
+      "long_pct": 51.52243589743589,
+      "avg_bars": 8.15625,
+      "passed": false,
+      "gate_reasons": [
+        "PF 1.00<1.15",
+        "t +0.04<1.8",
+        "MDD -88.6%<-25.0%",
+        "플러스 폴드 38%<55.0%"
+      ]
+    },
+    {
+      "symbol": "ETHUSDT",
+      "trades": 1760.0,
+      "win_rate": 54.48863636363637,
+      "profit_factor": 1.1314890914593474,
+      "net_return_pct": 129.84143426946457,
+      "net_profit_usd": 12984.143426946455,
+      "ending_equity": 22984.143426946455,
+      "max_dd_pct": -68.61638500780829,
+      "max_dd_usd": -29078.572639240745,
+      "tstat": 1.727818157106351,
+      "sharpe": 1.010238550578804,
+      "positive_fold_pct": 52.38095238095238,
+      "folds": 21.0,
+      "folds_with_trades": 21.0,
+      "liquidations": 0.0,
+      "avg_leverage": 1.3761363636363637,
+      "long_pct": 48.92045454545455,
+      "avg_bars": 6.807386363636364,
+      "passed": false,
+      "gate_reasons": [
+        "PF 1.13<1.15",
+        "t +1.73<1.8",
+        "MDD -68.6%<-25.0%",
+        "플러스 폴드 52%<55.0%"
+      ]
+    }
+  ],
+  "portfolio": {
+    "ending_equity": 10000.0,
+    "net_profit_usd": 0.0,
+    "net_return_pct": 0.0,
+    "max_dd_pct": 0.0,
+    "max_dd_usd": 0.0,
+    "parts": {},
+    "curve": "Series([], dtype: float64)"
+  },
+  "note": "CASH_OBSERVE = 어떤 정책도 승격 게이트를 통과하지 못함. 봇은 신규 진입 없이 현금 보유. ACTIVE = models 의 학습된 레버리지/손절/익절/보유정책을 그대로 사용. shadow_models 는 최근 구간에서 다시 고른 후보로, paper 재생에만 쓰고 실주문에는 쓰지 않는다."
+}
