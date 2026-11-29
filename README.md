@@ -78,6 +78,7 @@ python3 bot.py --dry-run                 # 설정·모델·거래소·리스크 
 python3 bot.py --paper-once              # 실시간 시세로 1회 판단 (페이퍼)
 python3 bot.py --paper-once --shadow     # 미승격 후보정책 그림자 실행 (실주문 없음)
 python3 bot.py --loop                    # 24/7
+python3 dashboard.py                     # 웹 대시보드 http://127.0.0.1:8080
 ```
 
 ### 산출물
@@ -176,3 +177,51 @@ python3 llm_advisor.py --check BTCUSDT
 - 봉 고저 기반 체결 근사이며 호가 깊이·부분체결·펀딩 예측은 반영하지 않습니다.
 - 과거 성과는 미래를 보장하지 않습니다. ACTIVE 가 되어도 paper 선행이 필요합니다.
 - 현재 데이터는 Binance Vision 덤프(약 2일 지연)와 Bitget 공개 API(실시간)를 함께 씁니다.
+
+## 9. 웹 대시보드 (`dashboard.py`)
+
+지금 상태를 브라우저 한 장으로 봅니다. 5초마다 자동 갱신되는 다크 모드 화면이고,
+표준 라이브러리 `http.server` 만 쓰므로 추가 설치가 없습니다.
+
+```bash
+python3 dashboard.py                     # http://127.0.0.1:8080
+python3 dashboard.py --port 9000         # 포트 변경
+python3 dashboard.py --host 0.0.0.0      # 같은 LAN 에서도 접속 (제어 버튼은 localhost 전용)
+python3 dashboard.py --refresh 3         # 갱신 주기(초)
+```
+
+| 패널 | 읽는 것 |
+|---|---|
+| 시스템 · 승격 게이트 | `models/active_model.json` 판정(`CASH_OBSERVE`/`ACTIVE`), 게이트 5항목, 심볼별 후보 성과와 미통과 사유 |
+| 실시간 시세 | `exchange.py`(Bitget 공개 REST) BTC/ETH — 거래소 장애·오프라인이면 마지막 값을 `stale` 로 표시하고 계속 뜸 |
+| 학습된 정책 | 승격 모델·그림자 후보의 타임프레임·진입임계·레버리지·손절·익절·트레일·보유·일자청산 |
+| 페이퍼 계좌 | `state/paper_state.json` $10,000 자본·손익·보유 포지션, 리스크 상태 |
+| 학습 · 폴드 모니터 | `logs/train.log` 라이브 tail(최근 40줄), `outputs/auto_train_report.md` 폴드별 OOS 표 |
+| 자본곡선 | `outputs/paper_sim_trades_live.csv` 의 `equity_after` 를 인터랙티브 SVG 로 (호버 시 시각·자본) |
+| 저장된 차트 | `outputs/*.png` (equity_curve · chart_trades · paper_sim_live) |
+| 체결 로그 | `logs/trades.csv`(봇), `outputs/paper_sim_trades_live.csv`(재생) |
+| AI 어드바이저 | `llm_advisor.py` 상태, `logs/trade_journal.md` |
+| 제어 | `bot.py --paper-once` · `auto_train.py` 백그라운드 실행, 실행 로그 `logs/dashboard_actions.log` |
+
+학습 로그를 화면에서 보려면 `auto_train.py` 를 로그 파일로 남겨 실행하세요.
+
+```bash
+python3 auto_train.py >> logs/train.log 2>&1
+```
+
+### API
+
+| 경로 | 내용 |
+|---|---|
+| `GET /api/state` | 모든 패널의 JSON 스냅샷 |
+| `GET /outputs/<파일>` · `GET /logs/<파일>` | 차트·리포트·로그 (해당 폴더의 단일 파일만) |
+| `POST /api/action` | `{"action": "paper-once"}` 또는 `{"action": "auto-train"}` — loopback 클라이언트만 |
+
+제어 버튼은 `--host 0.0.0.0` 으로 열어도 **localhost 에서 들어온 요청만** 실행합니다.
+같은 시각에 두 작업이 겹치지 않고, 끝난 작업의 종료코드는 화면에 남습니다.
+
+스모크 테스트(서버 기동 → `/` 200 → `/api/state` JSON → 정적 파일·경로 보호 → SIGINT 정상 종료):
+
+```bash
+python3 test_dashboard.py
+```
