@@ -136,11 +136,12 @@
   footer{margin:10px 2px 0; font-size:9.5px; color:var(--dim2); line-height:1.5; letter-spacing:.2px;}
   footer b{color:var(--dim);}
   .toast{
-    position:fixed; left:50%; top:16px; transform:translate(-50%,-140%);
+    position:fixed; left:50%; top:16px; transform:translate(-50%,-160%);
     background:#16283a; border:2px solid var(--acc); color:#eaf7ff; padding:7px 12px; font-size:11px;
-    z-index:40; transition:transform .22s ease-out; box-shadow:var(--shadow); pointer-events:none;
+    z-index:40; transition:transform .22s ease-out, opacity .22s ease-out; box-shadow:var(--shadow);
+    pointer-events:none; opacity:0; max-width:88vw; text-align:center;
   }
-  .toast.show{transform:translate(-50%,0);}
+  .toast.show{transform:translate(-50%,0); opacity:1;}
   @media (max-width:360px){ .cards{gap:6px;} .big{font-size:17px;} }
 </style>
 </head>
