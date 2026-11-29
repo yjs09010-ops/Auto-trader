@@ -179,26 +179,26 @@
       <h2>현재 포지션 <em id="posHold">—</em></h2>
       <div class="side F" id="posSide">FLAT</div>
       <div class="row"><span class="k">배율 / 진입</span><span class="v" id="posLev">—</span></div>
-      <div class="row"><span class="k">손절 SL</span><span class="v down" id="posSl">—</span></div>
-      <div class="row"><span class="k">익절 TP</span><span class="v up" id="posTp">—</span></div>
+      <div class="row"><span class="k">손절 기준</span><span class="v down" id="posSl">—</span></div>
+      <div class="row"><span class="k">익절 기준</span><span class="v up" id="posTp">—</span></div>
       <div class="row"><span class="k">평가손익</span><span class="v" id="posPnl">—</span></div>
     </div>
 
     <div class="card" id="cardLearn">
       <h2>학습 단계 <em id="epNum">EP 0</em></h2>
-      <div class="kv"><span>탐험 ε</span><b id="epsTxt">100%</b></div>
+      <div class="kv"><span>새로운 시도</span><b id="epsTxt">100%</b></div>
       <div class="bar"><i class="y" id="epsBar"></i></div>
-      <div class="row"><span class="k">누적 스텝</span><span class="v" id="stepN">0</span></div>
-      <div class="row"><span class="k">Q 상태</span><span class="v" id="qStates">0</span></div>
+      <div class="row"><span class="k">지나온 봉</span><span class="v" id="stepN">0</span></div>
+      <div class="row"><span class="k">배운 패턴</span><span class="v" id="qStates">0</span></div>
       <div class="row"><span class="k">평균 손익/거래</span><span class="v" id="avgR">—</span></div>
     </div>
 
     <div class="card wide" id="cardEq">
-      <h2>AI 계좌 <em>시드 $10,000 · 단순보유 1배 대조</em></h2>
+      <h2>AI 계좌 <em>시작 $10,000 · 코인만 쥐었을 때와 비교</em></h2>
       <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px; flex-wrap:wrap;">
         <div><div class="big" id="eqNow">$10,000</div><div class="kv" style="margin-top:1px"><span id="eqRet">0.00%</span><span id="eqDiff">vs 보유 —</span></div></div>
         <div style="text-align:right; font-size:11px; color:var(--dim);">
-          <div>단순보유 <b id="bhNow" style="color:var(--txt)">$10,000</b></div>
+          <div>코인 보유 <b id="bhNow" style="color:var(--txt)">$10,000</b></div>
           <div><b id="bhRet">0.00%</b></div>
         </div>
       </div>
@@ -220,8 +220,8 @@
 
   <footer>
     <b>데이터</b> Binance BTCUSDT 현물 1h · <span id="dataMeta">—</span><br />
-    <b>학습기</b> 상태 3개(EMA 추세 하락·횡보·상승) × 구성요소별 Q-러닝(방향 3 / 배율 4 / 손절 4 / 익절 5), ε-탐험 100%→5%, 보상 = 계좌 수익률.<br />
-    체결은 브라우저 안에서만 시뮬레이션합니다(수수료 진입 2bp / 청산 5bp, 격리 마진 20%, 유지증거금 0.4%). 청산가는 1배 −99.6%, 5배 −19.6% 지점이라 손절이 먼저 걸립니다. 실제 주문·투자 조언이 아닙니다.
+    <b>학습 방식</b> 하락·횡보·상승 3가지 장세에 맞춰 AI가 스스로 방향·배율(1~5배)·손절·익절을 점수로 배웁니다(랜덤 시도 100%→5%).<br />
+    브라우저 안에서만 돌아가는 모의 화면입니다(진입 0.02% · 청산 0.05% 수수료 및 격리 마진 반영 · 실제 주문 아님).
   </footer>
 </div>
 
@@ -237,7 +237,7 @@
     </div>
     <div class="seg">
       <button id="btnTrain" class="on">🧠 실시간 학습</button>
-      <button id="btnOos">🔍 검증 구간 OOS</button>
+      <button id="btnOos">🔍 실전 시험 (새 차트)</button>
     </div>
   </div>
 </div>
@@ -852,7 +852,7 @@
 
     const list = $("tradeList");
     if (S.trades.length === 0) {
-      if (list.dataset.empty !== "1") { list.innerHTML = '<li style="border:0;color:var(--dim2)">아직 거래 없음 — 탐험 단계에서 곧 시작합니다.</li>'; list.dataset.empty = "1"; }
+      if (list.dataset.empty !== "1") { list.innerHTML = '<li style="border:0;color:var(--dim2)">아직 거래 없음 — 곧 첫 진입을 시도합니다.</li>'; list.dataset.empty = "1"; }
     } else {
       list.dataset.empty = "0";
       const whyTxt = { tp: "익절", sl: "손절", liq: "청산", time: "시간", end: "회차종료" };
@@ -868,7 +868,7 @@
     $("spdBadge").textContent = S.speed + "x";
     const mb = $("modeBadge");
     if (S.mode === "train") { mb.className = "badge live"; mb.textContent = "🧠 학습"; }
-    else { mb.className = "badge oos"; mb.textContent = "🔍 검증 OOS"; }
+    else { mb.className = "badge oos"; mb.textContent = "🔍 실전 시험"; }
   }
 
   const STORAGE_KEY = "pixel_trader_q_v1";
@@ -985,7 +985,7 @@
     bo.classList.toggle("oos", m === "oos");
     setPlaying(true);
     renderUI(); drawChart(performance.now()); drawSpark();
-    toast(m === "train" ? "학습 구간 (앞 80%) — 학습 재개" : "검증 구간 OOS (뒤 20%) — 학습 동결, 아는 것만 사용");
+    toast(m === "train" ? "학습 구간 (앞 80%) — 계속 배웁니다" : "실전 시험 (최근 20% 새 차트) — 배운 대로만 매매합니다");
   }
   $("btnTrain").addEventListener("click", () => S.mode !== "train" && setMode("train"));
   $("btnOos").addEventListener("click", () => S.mode !== "oos" && setMode("oos"));
@@ -1023,7 +1023,7 @@
       $("dataMeta").textContent = d.candles.length.toLocaleString("en-US") + "봉 · " + d.first.slice(0, 10) + " ~ " + d.last.slice(0, 10) + " (UTC) · " + (d.symbol || "") + " " + (d.interval || "");
       renderUI(); drawChart(performance.now()); drawSpark();
       setPlaying(true);
-      toast(restored ? ("저장된 학습 이어하기 — 회차 " + S.episodes + " · 탐험 " + Math.round(S.eps * 100) + "%") : "실시간 학습 시작 — 탐험 100%에서 출발");
+      toast(restored ? ("저장된 학습 이어하기 — 회차 " + S.episodes + " · 새로운 시도 " + Math.round(S.eps * 100) + "%") : "실시간 학습 시작 — 랜덤 시도 100%에서 출발");
     })
     .catch((e) => {
       $("chg").textContent = "데이터 로드 실패";
