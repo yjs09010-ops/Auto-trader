@@ -215,9 +215,12 @@ def paper_cycle(active: dict, shadow: bool, verbose: bool = True,
                 exit_reason, exit_px = "intraday_flat", price
 
             # 펀딩 정산 (지난 사이 00/08/16 통과분)
-            last_f = pd.Timestamp(broker.state.get("last_funding", {}).get(symbol, 0))
-            for ts in pd.date_range(max(last_f, pd.Timestamp(pos["entry_ts"])),
-                                    now, freq="8h", tz="UTC"):
+            raw_lf = broker.state.get("last_funding", {}).get(symbol, 0)
+            last_f = pd.Timestamp(raw_lf)
+            last_f = last_f.tz_localize("UTC") if last_f.tzinfo is None else last_f.tz_convert("UTC")
+            entry_t = pd.Timestamp(pos["entry_ts"])
+            entry_t = entry_t.tz_localize("UTC") if entry_t.tzinfo is None else entry_t.tz_convert("UTC")
+            for ts in pd.date_range(max(last_f, entry_t), now, freq="8h"):
                 if ts.hour in (0, 8, 16) and ts > last_f:
                     fr = float(df["funding"].iloc[-1])
                     fee = d * float(pos["notional"]) * fr
