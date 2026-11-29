@@ -640,9 +640,9 @@
       }
     }
     for (const L of levels) {
-      let y = Math.round(Y(L.v)) + 0.5, out = 0;
-      if (L.v > mx) { y = padT + 1.5; out = 1; }
-      else if (L.v < mn) { y = padT + plotH - 1.5; out = -1; }
+      let y = Math.round(Y(L.v)) + 0.5, out = 0, ly = y;
+      if (L.v > mx) { y = padT + 1.5; out = 1; ly = padT + 20; }
+      else if (L.v < mn) { y = padT + plotH - 1.5; out = -1; ly = padT + plotH - 15; }
       cctx.save();
       cctx.setLineDash(L.dash);
       cctx.strokeStyle = L.c;
@@ -650,16 +650,16 @@
       cctx.lineWidth = 1;
       cctx.beginPath(); cctx.moveTo(padL, y); cctx.lineTo(w - padR, y); cctx.stroke();
       cctx.restore();
-      // 라벨은 차트 안쪽 우측 정렬 (축 눈금 숫자와 섞이지 않게)
+      // 라벨은 차트 안쪽 우측 정렬 (축 눈금 숫자·배지와 섞이지 않게)
       cctx.font = "9px ui-monospace, monospace";
       const txt = L.t + (out > 0 ? " ▲" : out < 0 ? " ▼" : "");
       const tw = cctx.measureText(txt).width + 10;
       const lx = w - padR - 4;
-      cctx.fillStyle = "rgba(6,10,15,.9)";
-      cctx.fillRect(lx - tw, y - 6.5, tw, 13);
+      cctx.fillStyle = "rgba(6,10,15,.92)";
+      cctx.fillRect(lx - tw, ly - 6.5, tw, 13);
       cctx.fillStyle = L.c;
       cctx.textAlign = "right";
-      cctx.fillText(txt, lx - 5, y + 3.5);
+      cctx.fillText(txt, lx - 5, ly + 3.5);
       cctx.textAlign = "left";
     }
 
