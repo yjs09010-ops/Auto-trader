@@ -1,0 +1,982 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070a0f" />
+<title>ㅇ 트레이더 AI · Pixel Trader</title>
+<style>
+  :root{
+    --bg:#070a0f; --bg2:#0a0f16; --panel:#0e151e; --panel2:#121b26;
+    --line:#22303f; --line2:#2e4256; --txt:#dbe7f3; --dim:#7b8ea3; --dim2:#5b6c80;
+    --up:#35e08a; --down:#ff4d6d; --acc:#5cd2ff; --warn:#ffc857; --purple:#b98cff;
+    --shadow:3px 3px 0 rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--txt);}
+  body{
+    font-family: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
+    font-size:13px; line-height:1.35; letter-spacing:.2px;
+    background-image:
+      radial-gradient(120% 90% at 50% -10%, #101c2a 0%, #070a0f 60%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.014) 0 1px, transparent 1px 3px);
+    min-height:100dvh;
+  }
+  .wrap{max-width:620px; margin:0 auto; padding:8px 10px calc(96px + env(safe-area-inset-bottom));}
+
+  /* ---------- header ---------- */
+  header.top{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 2px 8px;}
+  .brand{display:flex; align-items:center; gap:9px; min-width:0;}
+  .logo{
+    width:34px; height:34px; flex:0 0 auto; display:grid; place-items:center;
+    background:linear-gradient(180deg,#1b2b3d,#101a26);
+    border:2px solid var(--line2); color:var(--acc); font-weight:700; font-size:17px;
+    box-shadow:var(--shadow); image-rendering:pixelated;
+  }
+  h1{font-size:14px; margin:0; letter-spacing:1px; font-weight:700; white-space:nowrap;}
+  h1 .dim{color:var(--dim2); font-size:10px; letter-spacing:1.5px; display:block; margin-top:1px;}
+  .price{text-align:right; line-height:1.15;}
+  .price b{font-size:15px; font-variant-numeric:tabular-nums;}
+  .price span{display:block; font-size:10px; color:var(--dim);}
+
+  /* ---------- chart ---------- */
+  .chartbox{
+    position:relative; background:linear-gradient(180deg,#0c1621,#0a1119);
+    border:2px solid var(--line); box-shadow:var(--shadow); margin-bottom:8px; overflow:hidden;
+  }
+  .chartbox canvas{display:block; width:100%; height:100%;}
+  #chart{height:clamp(214px, 40dvh, 320px);}
+  .badges{position:absolute; top:6px; right:6px; display:flex; gap:4px; pointer-events:none;}
+  .badge{
+    font-size:9px; padding:2px 5px; letter-spacing:.6px; background:rgba(8,14,20,.82);
+    border:1px solid var(--line2); color:var(--txt);
+  }
+  .badge.live{color:var(--up); border-color:#1e5a3c;}
+  .badge.oos{color:var(--warn); border-color:#5c4a1e;}
+
+  /* ---------- equity ---------- */
+  .eqbox{background:var(--panel); border:2px solid var(--line); box-shadow:var(--shadow); margin-bottom:8px;}
+  .eqhead{display:flex; align-items:center; justify-content:space-between; padding:5px 8px 3px; font-size:9.5px; color:var(--dim); letter-spacing:1px;}
+  .eqhead .k{display:flex; gap:10px;}
+  .eqhead .k i{display:inline-block; width:8px; height:2px; vertical-align:middle; margin-right:4px;}
+  #spark{display:block; width:100%; height:58px;}
+
+  /* ---------- cards ---------- */
+  .cards{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .card{
+    background:var(--panel); border:2px solid var(--line); box-shadow:var(--shadow);
+    padding:7px 8px 8px; min-width:0; position:relative;
+  }
+  .card.wide{grid-column:1 / -1;}
+  .card h2{
+    margin:0 0 5px; font-size:9.5px; font-weight:600; color:var(--dim);
+    letter-spacing:1.2px; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;
+  }
+  .card h2 em{font-style:normal; color:var(--dim2); font-size:9px; letter-spacing:.6px;}
+  .big{font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:0;}
+  .big.up{color:var(--up);} .big.down{color:var(--down);} .big.neutral{color:var(--txt);}
+  .row{display:flex; justify-content:space-between; gap:6px; font-size:11px; padding:1.5px 0;}
+  .row .k{color:var(--dim); white-space:nowrap;}
+  .row .v{font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap;}
+  .v.up{color:var(--up);} .v.down{color:var(--down);} .v.warn{color:var(--warn);} .v.acc{color:var(--acc);}
+  .side{
+    display:inline-block; font-size:11px; font-weight:700; padding:2px 7px; letter-spacing:1px;
+    border:2px solid; margin-bottom:3px;
+  }
+  .side.L{color:#04160d; background:var(--up); border-color:var(--up);}
+  .side.S{color:#fff; background:var(--down); border-color:var(--down);}
+  .side.F{color:var(--dim); background:transparent; border-color:var(--line2);}
+
+  .bar{position:relative; height:9px; background:#0a1017; border:1px solid var(--line); margin:4px 0 3px; overflow:hidden;}
+  .bar i{position:absolute; left:0; top:0; bottom:0; width:0%; transition:width .25s linear;}
+  .bar i.g{background:linear-gradient(90deg,#1d7a4f,#35e08a);}
+  .bar i.c{background:linear-gradient(90deg,#1c5a76,#5cd2ff);}
+  .bar i.y{background:linear-gradient(90deg,#7a5c1d,#ffc857);}
+  .bar.tiny{height:7px; margin:3px 0;}
+  .mark{position:absolute; top:0; bottom:0; width:1px; background:rgba(255,255,255,.22);}
+
+  .kv{display:flex; justify-content:space-between; font-size:10.5px; color:var(--dim); margin-top:3px;}
+  .kv b{color:var(--txt); font-variant-numeric:tabular-nums;}
+
+  .trades{list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:3px;}
+  .trades li{display:flex; align-items:center; gap:6px; font-size:10.5px; padding:3px 0; border-top:1px dashed #1b2735;}
+  .trades .tag{font-size:9px; padding:1px 4px; border:1px solid var(--line2); color:var(--dim);}
+  .trades .tag.L{color:var(--up); border-color:#1e5a3c;}
+  .trades .tag.S{color:var(--down); border-color:#5c2634;}
+  .trades .why{color:var(--dim2); font-size:9.5px; margin-left:auto; letter-spacing:.5px;}
+  .trades .pnl{margin-left:auto; font-variant-numeric:tabular-nums;}
+
+  /* ---------- controls ---------- */
+  .dock{
+    position:fixed; left:0; right:0; bottom:0; z-index:20;
+    background:linear-gradient(180deg, rgba(7,10,15,.86), #070a0f 40%);
+    border-top:2px solid var(--line); padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+    backdrop-filter:blur(3px);
+  }
+  .dockin{max-width:620px; margin:0 auto; display:flex; flex-direction:column; gap:6px;}
+  .ctr{display:flex; gap:6px; align-items:stretch;}
+  button{
+    font:inherit; font-size:12px; color:var(--txt); background:var(--panel2);
+    border:2px solid var(--line2); padding:8px 10px; cursor:pointer; letter-spacing:.5px;
+    box-shadow:2px 2px 0 rgba(0,0,0,.5); transition:transform .05s, background .12s;
+    font-variant-numeric:tabular-nums; white-space:nowrap;
+  }
+  button:active{transform:translate(1px,1px); box-shadow:1px 1px 0 rgba(0,0,0,.5);}
+  button.play{flex:1.2; background:#14301f; border-color:#2a6d47; color:#b9f5d3; font-weight:700;}
+  button.play.paused{background:#2a1a20; border-color:#6d2a3a; color:#ffc9d4;}
+  button.sp{flex:0 0 auto; min-width:48px; padding:8px 6px;}
+  button.sp.on{background:#152634; border-color:var(--acc); color:#d7f2ff;}
+  button.reset{flex:0 0 auto;}
+  .seg{display:flex; gap:0; border:2px solid var(--line2); background:#0b1219;}
+  .seg button{flex:1; border:0; box-shadow:none; background:transparent; padding:7px 4px; font-size:11px; color:var(--dim);}
+  .seg button.on{background:#16283a; color:#cfeaff;}
+  .seg button.on.oos{background:#2c2412; color:var(--warn);}
+
+  footer{margin:10px 2px 0; font-size:9.5px; color:var(--dim2); line-height:1.5; letter-spacing:.2px;}
+  footer b{color:var(--dim);}
+  .toast{
+    position:fixed; left:50%; top:16px; transform:translate(-50%,-140%);
+    background:#16283a; border:2px solid var(--acc); color:#eaf7ff; padding:7px 12px; font-size:11px;
+    z-index:40; transition:transform .22s ease-out; box-shadow:var(--shadow); pointer-events:none;
+  }
+  .toast.show{transform:translate(-50%,0);}
+  @media (max-width:360px){ .cards{gap:6px;} .big{font-size:17px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">ㅇ</div>
+      <h1>트레이더 AI<span class="dim">PIXEL TRADER · BTCUSDT 1H</span></h1>
+    </div>
+    <div class="price">
+      <b id="px">—</b>
+      <span id="chg">불러오는 중…</span>
+    </div>
+  </header>
+
+  <section class="chartbox">
+    <canvas id="chart" aria-label="비트코인 캔들 차트"></canvas>
+    <div class="badges">
+      <span class="badge live" id="modeBadge">🧠 학습</span>
+      <span class="badge" id="spdBadge">1x</span>
+    </div>
+  </section>
+
+  <section class="eqbox">
+    <div class="eqhead">
+      <span>자산 곡선 · 수익률 %</span>
+      <span class="k"><span><i style="background:#35e08a"></i>AI</span><span><i style="background:#5b6c80"></i>보유</span></span>
+    </div>
+    <canvas id="spark" aria-label="자산 곡선"></canvas>
+  </section>
+
+  <section class="cards">
+    <div class="card" id="cardPos">
+      <h2>현재 포지션 <em id="posHold">—</em></h2>
+      <div class="side F" id="posSide">FLAT</div>
+      <div class="row"><span class="k">배율 / 진입</span><span class="v" id="posLev">—</span></div>
+      <div class="row"><span class="k">손절 SL</span><span class="v down" id="posSl">—</span></div>
+      <div class="row"><span class="k">익절 TP</span><span class="v up" id="posTp">—</span></div>
+      <div class="row"><span class="k">평가손익</span><span class="v" id="posPnl">—</span></div>
+    </div>
+
+    <div class="card" id="cardLearn">
+      <h2>학습 단계 <em id="epNum">EP 0</em></h2>
+      <div class="kv"><span>탐험 ε</span><b id="epsTxt">100%</b></div>
+      <div class="bar"><i class="y" id="epsBar"></i></div>
+      <div class="row"><span class="k">누적 스텝</span><span class="v" id="stepN">0</span></div>
+      <div class="row"><span class="k">Q 상태</span><span class="v" id="qStates">0</span></div>
+      <div class="row"><span class="k">평균 손익/거래</span><span class="v" id="avgR">—</span></div>
+    </div>
+
+    <div class="card wide" id="cardEq">
+      <h2>AI 계좌 <em>시드 $10,000 · 단순보유 1배 대조</em></h2>
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px;">
+        <div><div class="big" id="eqNow">$10,000</div><div class="kv" style="margin-top:1px"><span id="eqRet">0.00%</span><span id="eqDiff">vs 보유 —</span></div></div>
+        <div style="text-align:right; font-size:11px; color:var(--dim);">
+          <div>단순보유 <b id="bhNow" style="color:var(--txt)">$10,000</b></div>
+          <div><b id="bhRet">0.00%</b></div>
+        </div>
+      </div>
+      <div class="bar tiny" style="margin-top:6px"><i class="g" id="eqBarAi"></i><span class="mark" style="left:50%"></span></div>
+      <div class="bar tiny"><i class="c" id="eqBarBh"></i><span class="mark" style="left:50%"></span></div>
+    </div>
+
+    <div class="card wide" id="cardStats">
+      <h2>최근 거래 습관 / 성적 <em id="runRet">회차 —</em></h2>
+      <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; text-align:center;">
+        <div><div class="big" style="font-size:15px" id="stN">0</div><div class="kv" style="justify-content:center">거래</div></div>
+        <div><div class="big" style="font-size:15px" id="stWin">—</div><div class="kv" style="justify-content:center">승률</div></div>
+        <div><div class="big" style="font-size:15px" id="stR">—</div><div class="kv" style="justify-content:center">평균손익</div></div>
+        <div><div class="big" style="font-size:15px" id="stLiq">0</div><div class="kv" style="justify-content:center">청산</div></div>
+      </div>
+      <ul class="trades" id="tradeList"></ul>
+    </div>
+  </section>
+
+  <footer>
+    <b>데이터</b> Binance BTCUSDT 현물 1h · <span id="dataMeta">—</span><br />
+    <b>학습기</b> 상태 3개(EMA 추세 하락·횡보·상승) × 구성요소별 Q-러닝(방향 3 / 배율 4 / 손절 4 / 익절 5), ε-탐험 100%→5%, 보상 = 계좌 수익률.<br />
+    체결은 브라우저 안에서만 시뮬레이션합니다(수수료 진입 2bp / 청산 5bp, 격리 마진 20%, 유지증거금 0.4%). 청산가는 1배 −99.6%, 5배 −19.6% 지점이라 손절이 먼저 걸립니다. 실제 주문·투자 조언이 아닙니다.
+  </footer>
+</div>
+
+<div class="dock">
+  <div class="dockin">
+    <div class="ctr">
+      <button class="play paused" id="btnPlay">▶ 재생</button>
+      <button class="sp on" data-sp="1">1x</button>
+      <button class="sp" data-sp="6">6x</button>
+      <button class="sp" data-sp="30">30x</button>
+      <button class="reset" id="btnReset" title="처음부터">↺</button>
+    </div>
+    <div class="seg">
+      <button id="btnTrain" class="on">🧠 실시간 학습</button>
+      <button id="btnOos">🔍 검증 구간 OOS</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+(function () {
+  /* ============================================================
+     설정
+     ============================================================ */
+  const SEED = 10000;
+  const MARGIN_FRAC = 0.2;      // 자산의 20%를 격리 마진으로
+  const FEE_IN = 0.0002;        // 2bp 진입
+  const FEE_OUT = 0.0005;       // 5bp 청산
+  const MMR = 0.004;            // 유지증거금률
+  const MAXHOLD = 72;           // 최대 보유 봉수(3일)
+  const WARM = 60;              // 지표 워밍업
+  const TRAIN_FRAC = 0.8;       // 앞 80% 학습 / 뒤 20% 검증
+  const BASE_BPS = 1.6;         // 1x일 때 초당 봉 수
+  const LEV = [1, 2, 3, 5];
+  const SL = [1, 2, 3, 5];      // % 손절
+  const TP = [2, 4, 6, 8, 10];  // % 익절
+  const NS = { dir: 3, lev: 4, sl: 4, tp: 5 };
+
+  /* ============================================================
+     상태
+     ============================================================ */
+  const S = {
+    C: null, N: 0, meta: null,
+    R0: 0, R1: 0,
+    idx: 0,
+    mode: "train",
+    playing: false,
+    speed: 1,
+    eq: SEED, startEq: SEED, peak: SEED,
+    bh: SEED, bh0: 0,
+    pos: null,
+    eps: 1,
+    bars: 0,
+    episodes: 0,
+    runReturns: [],
+    eqHist: [],
+    trades: [],          // 최근 거래 (최신 먼저)
+    stats: { n: 0, win: 0, rSum: 0, pnlSum: 0, liq: 0, runN: 0 },
+    run: { eq: SEED, bh: SEED, n: 0 },
+    Q: null,
+    V: null,
+    ready: false,
+    lastEps: null,
+  };
+
+  /* ============================================================
+     지표 (한 번만 계산 — 전부 과거 데이터만 사용)
+     ============================================================ */
+  const IND = { emaF: null, emaS: null };
+
+  function precompute(C) {
+    const N = C.length;
+    const emaF = new Float64Array(N), emaS = new Float64Array(N);
+    let ef = C[0][4], es = C[0][4];
+    const kF = 2 / (12 + 1), kS = 2 / (48 + 1);
+    for (let i = 0; i < N; i++) {
+      const c = C[i][4];
+      ef = i === 0 ? c : ef + kF * (c - ef);
+      es = i === 0 ? c : es + kS * (c - es);
+      emaF[i] = ef; emaS[i] = es;
+    }
+    IND.emaF = emaF; IND.emaS = emaS;
+  }
+
+  // 국면 버킷: EMA(12/48) 기울기로 추세를 3개 상태로 — 학습 표본을 충분히 모으기 위해 단순하게
+  function trendBucket(i) {
+    const spread = (IND.emaF[i] - IND.emaS[i]) / IND.emaS[i] * 100;
+    return spread < -0.35 ? 0 : spread <= 0.35 ? 1 : 2;
+  }
+  function ctxDir(i) { return "" + trendBucket(i); }                    // 방향 결정 상태 (하락/횡보/상승)
+  function ctxSize(i) { return "S"; }                                  // 배율/손절/익절은 국면 공통
+
+  /* ============================================================
+     Q-러닝 (구성요소별: 방향 / 배율 / 손절 / 익절)
+     ============================================================ */
+  function newTables() {
+    return { dir: new Map(), lev: new Map(), sl: new Map(), tp: new Map() };
+  }
+  function qarr(t, k) {
+    let m = S.Q[t], a = m.get(k);
+    if (!a) {
+      a = new Float32Array(NS[t]);
+      m.set(k, a);
+    }
+    return a;
+  }
+  function varr(t, k) {
+    let m = S.V[t], a = m.get(k);
+    if (!a) { a = new Uint16Array(NS[t]); m.set(k, a); }
+    return a;
+  }
+  function pick(t, k, eps) {
+    const q = qarr(t, k);
+    let best = 0;
+    for (let i = 1; i < q.length; i++) if (q[i] > q[best]) best = i;
+    if (Math.random() < eps) return (Math.random() * q.length) | 0;
+    return best;
+  }
+  function qUpdate(t, k, a, r) {
+    if (S.mode !== "train") return;
+    const q = qarr(t, k), v = varr(t, k);
+    v[a] += 1;
+    const alpha = Math.max(0.06, 0.35 / (1 + 0.02 * v[a]));
+    q[a] += alpha * (r - q[a]);
+  }
+  function qCount() {
+    let n = 0;
+    for (const t in S.Q) n += S.Q[t].size;
+    return n;
+  }
+
+  /* ============================================================
+     트레이드 로직
+     ============================================================ */
+  function maybeEnter(bar) {
+    if (S.idx < WARM) return;
+    if (S.eq < SEED * 0.05) return;
+    const key = ctxDir(S.idx);
+    const skey = ctxSize(S.idx);
+    const eps = S.eps;
+    const d = pick("dir", key, eps);          // 0 flat, 1 long, 2 short
+    if (d === 0) { qUpdate("dir", key, 0, 0); return; }
+
+    const li = pick("lev", skey, eps);
+    const si = pick("sl", skey, eps);
+    const ti = pick("tp", skey, eps);
+
+    const dir = d === 1 ? 1 : -1;
+    const lev = LEV[li], slPct = SL[si] / 100, tpPct = TP[ti] / 100;
+    const margin = S.eq * MARGIN_FRAC;
+    const notional = margin * lev;
+    const entry = bar[4];
+
+    S.pos = {
+      dir, lev, slPct, tpPct, entry, notional, margin,
+      entryIdx: S.idx,
+      key, skey, a: [d, li, si, ti],
+      eqEntry: S.eq - notional * FEE_IN,
+      slPx: entry * (1 - dir * slPct),
+      tpPx: entry * (1 + dir * tpPct),
+      liqPx: entry * (1 - dir * (1 / lev - MMR)),
+      risk: notional * slPct + notional * (FEE_IN + FEE_OUT),
+    };
+    S.eq -= notional * FEE_IN;
+  }
+
+  function manageBar(bar) {
+    const p = S.pos, o = bar[1], h = bar[2], l = bar[3];
+    const hold = S.idx - p.entryIdx;
+    if (p.dir > 0) {
+      if (l <= p.liqPx) return closeTrade(p.liqPx, "liq", true);
+      if (l <= p.slPx) return closeTrade(Math.min(o, p.slPx), "sl");
+      if (h >= p.tpPx) return closeTrade(p.tpPx, "tp");
+    } else {
+      if (h >= p.liqPx) return closeTrade(p.liqPx, "liq", true);
+      if (h >= p.slPx) return closeTrade(Math.max(o, p.slPx), "sl");
+      if (l <= p.tpPx) return closeTrade(p.tpPx, "tp");
+    }
+    if (hold >= MAXHOLD) return closeTrade(bar[4], "time");
+  }
+
+  function closeTrade(px, why, isLiq) {
+    const p = S.pos; if (!p) return;
+    const gross = isLiq ? -p.margin : p.notional * (px / p.entry - 1) * p.dir;
+    const feeOut = p.notional * FEE_OUT;
+    const pnl = gross - feeOut;
+    S.eq = Math.max(0, S.eq + pnl);
+    const R = Math.max(-2.5, Math.min(3, pnl / Math.max(1e-9, p.risk)));
+    const rEq = Math.max(-3, Math.min(3, pnl / Math.max(1e-9, p.eqEntry) * 10));
+
+    // 모든 테이블이 같은 화폐(계자 수익률)를 최대화한다
+    qUpdate("dir", p.key, p.a[0], rEq);
+    qUpdate("lev", p.skey, p.a[1], rEq);
+    qUpdate("sl", p.skey, p.a[2], rEq);
+    qUpdate("tp", p.skey, p.a[3], rEq);
+
+    const st = S.stats;
+    st.n++; st.rSum += R; if (pnl > 0) st.win++; if (isLiq) st.liq++;
+    st.pnlSum += pnl / Math.max(1e-9, p.eqEntry);
+    S.run.n++;
+
+    S.trades.unshift({
+      dir: p.dir, lev: p.lev, why, R, pnl,
+      ret: p.dir * (px / p.entry - 1) * 100,
+      bars: S.idx - p.entryIdx,
+    });
+    if (S.trades.length > 30) S.trades.pop();
+    S.pos = null;
+  }
+
+  function markEq(close) {
+    return S.pos ? S.eq + S.pos.notional * (close / S.pos.entry - 1) * S.pos.dir - S.pos.notional * FEE_OUT : S.eq;
+  }
+
+  /* ============================================================
+     진행 / 에피소드
+     ============================================================ */
+  function setRange() {
+    const T = Math.floor(S.N * TRAIN_FRAC);
+    if (S.mode === "train") { S.R0 = 0; S.R1 = T; }
+    else { S.R0 = T; S.R1 = S.N - 1; }
+  }
+
+  function resetRun(keepLearning) {
+    S.idx = Math.min(S.R0 + 80, S.R1 - 2);   // 차트 창을 채운 상태로 시작
+    S.eq = SEED; S.startEq = SEED; S.peak = SEED;
+    S.pos = null;
+    S.bh0 = S.C[Math.min(S.idx, S.N - 1)][4];
+    S.bh = SEED;
+    S.eqHist = [];
+    S.run = { eq: SEED, bh: SEED, n: 0 };
+    if (!keepLearning) {
+      S.Q = newTables(); S.V = newTables();
+      S.eps = 1; S.bars = 0; S.episodes = 0; S.runReturns = [];
+      S.trades = []; S.stats = { n: 0, win: 0, rSum: 0, pnlSum: 0, liq: 0, runN: 0 };
+      S.lastEps = null;
+    }
+  }
+
+  function endRun() {
+    if (S.pos) {
+      // 마지막 봉 종가로 정리 (정상 거래로 집계)
+      closeTrade(S.C[S.idx][4], "end");
+    }
+    const ret = S.eq / S.startEq - 1;
+    if (S.eps < 1 || S.stats.n > 0) {
+      S.runReturns.push(ret);
+      S.stats.runN++;
+      if (S.runReturns.length > 30) S.runReturns.shift();
+    }
+    S.episodes += 1;
+    resetRun(true);
+  }
+
+  function step() {
+    if (!S.ready) return;
+    if (S.idx + 1 >= S.R1) { endRun(); return; }
+    S.idx += 1;
+    S.bars += 1;
+    const bar = S.C[S.idx];
+    if (S.pos) manageBar(bar);
+    if (!S.pos) maybeEnter(bar);
+    // epsilon: 100% -> 5%
+    if (S.mode === "train") S.eps = 0.05 + 0.95 * Math.exp(-S.bars / 6000);
+    else S.eps = 0;
+    S.bh = SEED * (bar[4] / S.bh0);
+    const e = markEq(bar[4]);
+    if (e > S.peak) S.peak = e;
+    S.eqHist.push([e / SEED - 1, S.bh / SEED - 1]);
+    if (S.eqHist.length > 6000) S.eqHist.shift();
+    if (S.eq < SEED * 0.02) endRun();
+  }
+
+  /* ============================================================
+     렌더
+     ============================================================ */
+  const cv = document.getElementById("chart");
+  const cctx = cv.getContext("2d");
+  const sv = document.getElementById("spark");
+  const sctx = sv.getContext("2d");
+  let DPR = 1;
+
+  function fit(canvas, ctx) {
+    const r = canvas.getBoundingClientRect();
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    if (canvas.width !== w * DPR || canvas.height !== h * DPR) {
+      canvas.width = w * DPR; canvas.height = h * DPR;
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    return { w, h };
+  }
+
+  const money = (v, d = 0) => (v < 0 ? "-" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pctS = (v, d = 2) => (v >= 0 ? "+" : "-") + Math.abs(v).toFixed(d) + "%";
+  const priceS = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+  const SPR = [
+    "............",
+    "....2222....",
+    "...211112...",
+    "..21111112..",
+    ".2111111112.",
+    ".2131113112.",
+    ".2111111112.",
+    ".2141114112.",
+    ".2111111112.",
+    "..21111112..",
+    "...222222...",
+    "............"
+  ];
+  const SPE = { "1": "#e9f4ff", "2": "#1d2b40", "3": "#0a1018", "4": "#ff9db5" };
+
+  function drawSprite(ctx, x, y, sc, blink, mood) {
+    for (let r = 0; r < SPR.length; r++) {
+      const row = SPR[r];
+      for (let c = 0; c < row.length; c++) {
+        let ch = row[c];
+        if (ch === ".") continue;
+        if (blink && r === 5 && (c === 3 || c === 7)) ch = "1";
+        if (mood === "sad" && r === 6 && (c === 4 || c === 5)) ch = "4";
+        ctx.fillStyle = SPE[ch] || "#fff";
+        ctx.fillRect(x + c * sc, y + r * sc, sc, sc);
+      }
+    }
+  }
+
+  function drawChart(now) {
+    const { w, h } = fit(cv, cctx);
+    cctx.clearRect(0, 0, w, h);
+    if (!S.ready) return;
+
+    const padR = 54, padT = 8, padB = 16, padL = 2;
+    const plotW = w - padR - padL, plotH = h - padT - padB;
+    const barW = Math.max(3, Math.round(plotW / 74));
+    const show = Math.max(10, Math.floor(plotW / barW));
+    const end = S.idx;
+    const start = Math.max(S.R0, end - show + 1);
+
+    // 가격 범위
+    let mn = Infinity, mx = -Infinity;
+    for (let i = start; i <= end; i++) {
+      const c = S.C[i];
+      if (c[3] < mn) mn = c[3];
+      if (c[2] > mx) mx = c[2];
+    }
+    const p = S.pos;
+    if (p) for (const lv of [p.slPx, p.tpPx]) { if (lv < mn) mn = lv; if (lv > mx) mx = lv; }
+    if (!isFinite(mn) || !isFinite(mx) || mn === mx) { mn *= 0.999; mx *= 1.001; }
+    const pad = (mx - mn) * 0.10;
+    mn -= pad; mx += pad;
+    const Y = (v) => padT + (mx - v) / (mx - mn) * plotH;
+    const X = (i) => padL + (i - start) * barW;
+
+    // 배경 그리드
+    cctx.font = "9px ui-monospace, monospace";
+    cctx.textAlign = "left";
+    for (let k = 0; k <= 4; k++) {
+      const v = mn + (mx - mn) * (k / 4);
+      const y = Math.round(Y(v)) + 0.5;
+      cctx.strokeStyle = "rgba(120,150,180,.10)";
+      cctx.beginPath(); cctx.moveTo(padL, y); cctx.lineTo(w - padR, y); cctx.stroke();
+      cctx.fillStyle = "rgba(140,165,190,.55)";
+      cctx.fillText(priceS(v), w - padR + 5, y + 3);
+    }
+
+    // 시간축
+    cctx.textAlign = "center";
+    cctx.fillStyle = "rgba(120,145,170,.5)";
+    const tickEvery = Math.max(8, Math.round(show / 6));
+    for (let i = start; i <= end; i += tickEvery) {
+      const x = X(i) + barW / 2;
+      cctx.strokeStyle = "rgba(120,150,180,.07)";
+      cctx.beginPath(); cctx.moveTo(Math.round(x) + .5, padT); cctx.lineTo(Math.round(x) + .5, padT + plotH); cctx.stroke();
+      cctx.fillText(kstLabel(S.C[i][0], barW > 5), x, h - 5);
+    }
+
+    // 캔들
+    for (let i = start; i <= end; i++) {
+      const [ts, o, hi, lo, c] = S.C[i];
+      const up = c >= o;
+      const x = X(i);
+      const bw = Math.max(1, barW - 1);
+      const col = up ? "#35e08a" : "#ff4d6d";
+      cctx.fillStyle = up ? "rgba(53,224,138,.9)" : "rgba(255,77,109,.9)";
+      const yO = Y(o), yC = Y(c);
+      const top = Math.min(yO, yC), bh = Math.max(1, Math.abs(yC - yO));
+      cctx.fillRect(Math.round(x + (barW - bw) / 2), Math.round(top), bw, Math.round(bh));
+      // 심지
+      cctx.fillStyle = col;
+      const xc = Math.round(x + barW / 2 - 0.5);
+      cctx.fillRect(xc, Math.round(Y(hi)), 1, Math.max(1, Math.round(Y(lo) - Y(hi))));
+      // 몸통 다시 (심지 위)
+      cctx.fillStyle = up ? "rgba(53,224,138,.95)" : "rgba(255,77,109,.95)";
+      cctx.fillRect(Math.round(x + (barW - bw) / 2), Math.round(top), Math.max(1, Math.round(bw)), Math.max(1, Math.round(bh)));
+    }
+
+    // 마지막 봉 강조
+    if (end > start) {
+      const x = X(end);
+      cctx.strokeStyle = "rgba(92,210,255,.55)";
+      cctx.lineWidth = 1;
+      cctx.strokeRect(Math.round(x) - 1.5, padT, Math.max(2, barW) + 1, plotH);
+    }
+
+    // 레벨 라인
+    const levels = [];
+    if (p) {
+      levels.push({ v: p.entry, c: "#5cd2ff", t: "진입 " + priceS(p.entry), dash: [4, 3] });
+      levels.push({ v: p.tpPx, c: "#35e08a", t: "익절 " + priceS(p.tpPx), dash: [2, 3] });
+      levels.push({ v: p.slPx, c: "#ff4d6d", t: "손절 " + priceS(p.slPx), dash: [2, 3] });
+      if (p.liqPx > 0 && p.liqPx > mn * 0.5 && p.liqPx < mx * 1.5 && (p.liqPx > mn && p.liqPx < mx)) {
+        levels.push({ v: p.liqPx, c: "#ffc857", t: "청산 " + priceS(p.liqPx), dash: [1, 4] });
+      }
+    }
+    for (const L of levels) {
+      const y = Math.round(Y(L.v)) + 0.5;
+      if (y < padT - 2 || y > padT + plotH + 2) continue;
+      cctx.save();
+      cctx.setLineDash(L.dash);
+      cctx.strokeStyle = L.c;
+      cctx.globalAlpha = 0.85;
+      cctx.lineWidth = 1;
+      cctx.beginPath(); cctx.moveTo(padL, y); cctx.lineTo(w - padR, y); cctx.stroke();
+      cctx.restore();
+      // 라벨
+      cctx.font = "9px ui-monospace, monospace";
+      const tw = cctx.measureText(L.t).width + 8;
+      cctx.fillStyle = "rgba(6,10,15,.88)";
+      cctx.fillRect(w - padR + 1, y - 6, tw, 12);
+      cctx.fillStyle = L.c;
+      cctx.textAlign = "left";
+      cctx.fillText(L.t, w - padR + 5, y + 3.5);
+    }
+
+    // 현재가 태그
+    const cur = S.C[end][4];
+    const yc = Math.round(Y(cur)) + 0.5;
+    if (yc > padT && yc < padT + plotH) {
+      cctx.fillStyle = "#5cd2ff";
+      cctx.fillRect(w - padR + 1, yc - 6, padR - 2, 12);
+      cctx.fillStyle = "#04121a";
+      cctx.font = "bold 9.5px ui-monospace, monospace";
+      cctx.textAlign = "left";
+      cctx.fillText(priceS(cur), w - padR + 4, yc + 3.5);
+    }
+
+    // 픽셀 캐릭터 (좌상단)
+    const t = now || 0;
+    const sc = 2.6;
+    const bob = Math.sin(t / 380) * 1.6;
+    const cx = padL + 8, cy = padT + 8 + bob;
+    cctx.fillStyle = "rgba(8,14,20,.72)";
+    cctx.fillRect(cx - 3, cy - 3, 12 * sc + 6, 12 * sc + 6);
+    cctx.strokeStyle = "rgba(92,210,255,.28)";
+    cctx.strokeRect(cx - 3.5, cy - 3.5, 12 * sc + 7, 12 * sc + 7);
+    const blink = (t % 3400) < 150;
+    const pnlNow = p ? (cur / p.entry - 1) * p.dir : 0;
+    drawSprite(cctx, cx, cy, sc, blink, pnlNow < -0.004 ? "sad" : "ok");
+
+    // 말풍선
+    const label = !p ? (S.playing ? "관망…" : "대기") :
+      (p.dir > 0 ? "LONG " : "SHORT ") + p.lev + "x";
+    cctx.font = "bold 9.5px ui-monospace, monospace";
+    const tw2 = cctx.measureText(label).width + 10;
+    const bx = cx + 12 * sc + 10, by = cy + 6;
+    cctx.fillStyle = "rgba(10,18,26,.86)";
+    cctx.fillRect(bx, by, tw2, 14);
+    cctx.strokeStyle = p ? (p.dir > 0 ? "#2a6d47" : "#6d2a3a") : "rgba(92,210,255,.3)";
+    cctx.lineWidth = 1;
+    cctx.strokeRect(bx + 0.5, by + 0.5, tw2 - 1, 13);
+    cctx.fillStyle = p ? (p.dir > 0 ? "#8ef0bb" : "#ffb3c1") : "#9fd8f5";
+    cctx.textAlign = "left";
+    cctx.fillText(label, bx + 5, by + 10.5);
+  }
+
+  function kstLabel(ts, withTime) {
+    const d = new Date((ts + 9 * 3600) * 1000);
+    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(d.getUTCDate()).padStart(2, "0");
+    if (!withTime) return mm + "/" + dd;
+    const hh = String(d.getUTCHours()).padStart(2, "0");
+    return hh + ":00";
+  }
+
+  function drawSpark() {
+    const { w, h } = fit(sv, sctx);
+    sctx.clearRect(0, 0, w, h);
+    if (!S.ready || S.eqHist.length < 2) return;
+    const H = S.eqHist;
+    const stride = Math.max(1, Math.floor(H.length / Math.max(20, Math.floor(w / 3))));
+    const pts = [];
+    for (let i = 0; i < H.length; i += stride) pts.push(H[i]);
+    if (pts[pts.length - 1] !== H[H.length - 1]) pts.push(H[H.length - 1]);
+
+    let mn = 0, mx = 0;
+    for (const q of pts) { mn = Math.min(mn, q[0], q[1]); mx = Math.max(mx, q[0], q[1]); }
+    const span = Math.max(0.004, mx - mn);
+    mn -= span * 0.15; mx += span * 0.15;
+    const X = (i) => 2 + i / (pts.length - 1) * (w - 4);
+    const Y = (v) => 3 + (mx - v) / (mx - mn) * (h - 6);
+
+    // 0선
+    const y0 = Y(0);
+    sctx.strokeStyle = "rgba(140,165,190,.28)";
+    sctx.setLineDash([2, 3]);
+    sctx.beginPath(); sctx.moveTo(0, y0 + .5); sctx.lineTo(w, y0 + .5); sctx.stroke();
+    sctx.setLineDash([]);
+
+    // 보유 라인
+    sctx.strokeStyle = "rgba(123,142,163,.85)";
+    sctx.lineWidth = 1;
+    sctx.beginPath();
+    pts.forEach((q, i) => { const x = X(i), y = Y(q[1]); i ? sctx.lineTo(x, y) : sctx.moveTo(x, y); });
+    sctx.stroke();
+
+    // AI 영역 + 라인
+    const grad = sctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(53,224,138,.28)");
+    grad.addColorStop(1, "rgba(53,224,138,0)");
+    sctx.beginPath();
+    pts.forEach((q, i) => { const x = X(i), y = Y(q[0]); i ? sctx.lineTo(x, y) : sctx.moveTo(x, y); });
+    sctx.lineTo(w - 2, y0); sctx.lineTo(2, y0); sctx.closePath();
+    sctx.fillStyle = grad; sctx.fill();
+
+    sctx.strokeStyle = "#35e08a";
+    sctx.lineWidth = 1.6;
+    sctx.beginPath();
+    pts.forEach((q, i) => { const x = X(i), y = Y(q[0]); i ? sctx.lineTo(x, y) : sctx.moveTo(x, y); });
+    sctx.stroke();
+
+    // 현재 점
+    const last = pts[pts.length - 1];
+    sctx.fillStyle = "#35e08a";
+    sctx.fillRect(w - 4, Y(last[0]) - 2, 4, 4);
+  }
+
+  /* ============================================================
+     DOM 갱신
+     ============================================================ */
+  const $ = (id) => document.getElementById(id);
+
+  function renderUI() {
+    if (!S.ready) return;
+    const i = S.idx, bar = S.C[i], p = S.pos;
+    const cur = bar[4];
+
+    // 헤더
+    $("px").textContent = "$" + priceS(cur);
+    const ch24 = (cur / S.C[Math.max(0, i - 24)][4] - 1) * 100;
+    const chg = $("chg");
+    chg.textContent = pctS(ch24) + " · 24h · " + kstLabel(bar[0], true) + " KST";
+    chg.style.color = ch24 >= 0 ? "var(--up)" : "var(--down)";
+
+    // 포지션 카드
+    const side = $("posSide");
+    if (p) {
+      side.className = "side " + (p.dir > 0 ? "L" : "S");
+      side.textContent = p.dir > 0 ? "LONG" : "SHORT";
+      $("posLev").textContent = p.lev + "x · $" + priceS(p.entry);
+      $("posSl").textContent = priceS(p.slPx) + " (-" + (p.slPct * 100).toFixed(0) + "%)";
+      $("posTp").textContent = priceS(p.tpPx) + " (+" + (p.tpPct * 100).toFixed(0) + "%)";
+      const up = (cur / p.entry - 1) * p.dir;
+      const pnl = p.notional * up - p.notional * FEE_OUT;
+      const pv = $("posPnl");
+      pv.textContent = pctS(up * 100) + " · " + money(pnl);
+      pv.className = "v " + (pnl >= 0 ? "up" : "down");
+      $("posHold").textContent = (i - p.entryIdx) + "/" + MAXHOLD + "봉";
+    } else {
+      side.className = "side F";
+      side.textContent = "FLAT";
+      $("posLev").textContent = "다음 신호 대기";
+      $("posSl").textContent = "—";
+      $("posTp").textContent = "—";
+      $("posPnl").textContent = "—";
+      $("posPnl").className = "v";
+      $("posHold").textContent = "—";
+    }
+
+    // 학습 카드
+    const epsPct = S.eps * 100;
+    $("epsTxt").textContent = epsPct.toFixed(0) + "%";
+    $("epsBar").style.width = Math.max(2, epsPct) + "%";
+    $("epNum").textContent = "EP " + S.episodes;
+    $("stepN").textContent = S.bars.toLocaleString("en-US");
+    $("qStates").textContent = S.ready ? qCount() : 0;
+    const avgTrade = S.stats.n ? S.stats.pnlSum / S.stats.n * 100 : 0;
+    const ar = $("avgR");
+    ar.textContent = S.stats.n ? pctS(avgTrade) : "—";
+    ar.className = "v " + (avgTrade >= 0 ? "up" : "down");
+
+    // 계좌 카드
+    const eqNow = markEq(cur);
+    const aiRet = (eqNow / SEED - 1) * 100;
+    const bhRet = (S.bh / SEED - 1) * 100;
+    $("eqNow").textContent = money(eqNow);
+    $("eqNow").className = "big " + (aiRet > 0.05 ? "up" : aiRet < -0.05 ? "down" : "neutral");
+    $("eqRet").textContent = "AI " + pctS(aiRet);
+    $("eqRet").style.color = aiRet >= 0 ? "var(--up)" : "var(--down)";
+    $("bhNow").textContent = money(S.bh);
+    $("bhRet").textContent = pctS(bhRet);
+    $("bhRet").style.color = bhRet >= 0 ? "var(--up)" : "var(--down)";
+    $("eqDiff").textContent = "vs 보유 " + pctS(aiRet - bhRet);
+
+    const scale = Math.max(4, Math.abs(aiRet), Math.abs(bhRet)) * 2;
+    $("eqBarAi").style.width = clamp01(Math.abs(aiRet) / scale) * 100 + "%";
+    $("eqBarBh").style.width = clamp01(Math.abs(bhRet) / scale) * 100 + "%";
+    $("eqBarAi").style.background = aiRet >= 0 ? "linear-gradient(90deg,#1d7a4f,#35e08a)" : "linear-gradient(90deg,#7a1d2b,#ff4d6d)";
+    $("eqBarBh").style.background = bhRet >= 0 ? "linear-gradient(90deg,#1b4a5e,#5cd2ff)" : "linear-gradient(90deg,#5e2a1b,#ffa25c)";
+
+    // 성적 카드
+    $("stN").textContent = S.stats.n;
+    $("stWin").textContent = S.stats.n ? Math.round(S.stats.win / S.stats.n * 100) + "%" : "—";
+    $("stR").textContent = S.stats.n ? pctS(avgTrade) : "—";
+    $("stR").style.color = avgTrade >= 0 ? "var(--up)" : "var(--down)";
+    $("stLiq").textContent = S.stats.liq;
+    const runRet = (eqNow / S.startEq - 1) * 100;
+    $("runRet").textContent = "회차 " + pctS(runRet) + (S.runReturns.length ? " · 완주평균 " + pctS(S.runReturns.reduce((a, b) => a + b, 0) / S.runReturns.length * 100) : "");
+
+    const list = $("tradeList");
+    if (S.trades.length === 0) {
+      if (list.dataset.empty !== "1") { list.innerHTML = '<li style="border:0;color:var(--dim2)">아직 거래 없음 — 탐험 단계에서 곧 시작합니다.</li>'; list.dataset.empty = "1"; }
+    } else {
+      list.dataset.empty = "0";
+      const whyTxt = { tp: "익절", sl: "손절", liq: "청산", time: "시간", end: "회차종료" };
+      list.innerHTML = S.trades.slice(0, 3).map((t) => {
+        const c = t.pnl >= 0 ? "up" : "down";
+        return '<li><span class="tag ' + (t.dir > 0 ? "L" : "S") + '">' + (t.dir > 0 ? "L" : "S") + " " + t.lev + "x</span>" +
+          '<span style="color:var(--dim)">' + t.bars + "봉</span>" +
+          '<span class="pnl ' + c + '">' + pctS(t.ret) + " · " + (t.pnl >= 0 ? "+" : "") + money(t.pnl) + "</span>" +
+          '<span class="why">' + (whyTxt[t.why] || t.why) + "</span></li>";
+      }).join("");
+    }
+
+    $("spdBadge").textContent = S.speed + "x";
+    const mb = $("modeBadge");
+    if (S.mode === "train") { mb.className = "badge live"; mb.textContent = "🧠 학습"; }
+    else { mb.className = "badge oos"; mb.textContent = "🔍 검증 OOS"; }
+  }
+
+  let uiAcc = 0, lastTs = 0;
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(120, ts - lastTs); lastTs = ts;
+    if (S.playing && S.ready) {
+      let acc = (S.__acc || 0) + (dt / 1000) * BASE_BPS * S.speed;
+      let n = Math.min(24, Math.floor(acc));
+      S.__acc = acc - n;
+      for (let k = 0; k < n; k++) step();
+      drawChart(ts);
+      drawSpark();
+      uiAcc += dt;
+      if (uiAcc > 90) { uiAcc = 0; renderUI(); }
+    } else {
+      // 정지 상태: 캐릭터 애니메이션만
+      if (S.ready) { drawChart(ts); uiAcc += dt; if (uiAcc > 400) { uiAcc = 0; renderUI(); } }
+    }
+  }
+
+  /* ============================================================
+     컨트롤
+     ============================================================ */
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el.__t);
+    el.__t = setTimeout(() => el.classList.remove("show"), 1500);
+  }
+
+  function setPlaying(v) {
+    S.playing = v;
+    const b = $("btnPlay");
+    b.textContent = v ? "⏸ 정지" : "▶ 재생";
+    b.classList.toggle("paused", !v);
+  }
+
+  $("btnPlay").addEventListener("click", () => {
+    if (!S.ready) return;
+    setPlaying(!S.playing);
+  });
+
+  document.querySelectorAll("button.sp").forEach((b) => {
+    b.addEventListener("click", () => {
+      S.speed = parseInt(b.dataset.sp, 10);
+      document.querySelectorAll("button.sp").forEach((x) => x.classList.toggle("on", x === b));
+      $("spdBadge").textContent = S.speed + "x";
+    });
+  });
+
+  $("btnReset").addEventListener("click", () => {
+    if (!S.ready) return;
+    resetRun(false);
+    renderUI(); drawChart(performance.now()); drawSpark();
+    toast("학습을 처음부터 다시 시작합니다");
+  });
+
+  function setMode(m) {
+    S.mode = m;
+    setRange();
+    resetRun(true);
+    const bt = $("btnTrain"), bo = $("btnOos");
+    bt.classList.toggle("on", m === "train");
+    bo.classList.toggle("on", m === "oos");
+    bo.classList.toggle("oos", m === "oos");
+    setPlaying(true);
+    renderUI(); drawChart(performance.now()); drawSpark();
+    toast(m === "train" ? "학습 구간 (앞 80%) — 학습 재개" : "검증 구간 OOS (뒤 20%) — 학습 동결, 아는 것만 사용");
+  }
+  $("btnTrain").addEventListener("click", () => S.mode !== "train" && setMode("train"));
+  $("btnOos").addEventListener("click", () => S.mode !== "oos" && setMode("oos"));
+
+  window.addEventListener("resize", () => { drawChart(performance.now()); drawSpark(); });
+
+  /* ============================================================
+     로드
+     ============================================================ */
+  function dataUrl() {
+    const p = location.pathname;
+    let base;
+    if (/\/$/.test(p)) base = p;
+    else if (/\.html?$/i.test(p)) base = p.replace(/[^/]*$/, "");
+    else base = p + "/";
+    return base + "candles.json";
+  }
+
+  S.ready = false;
+  window.__PT = { S, step, resetRun, setMode, setPlaying, renderUI, drawChart, drawSpark, get ready() { return S.ready; } };
+
+  fetch(dataUrl(), { cache: "force-cache" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then((d) => {
+      if (!d || !Array.isArray(d.candles) || d.candles.length < 200) throw new Error("candles.json 형식 오류");
+      S.C = d.candles; S.N = d.candles.length; S.meta = d;
+      precompute(S.C);
+      S.Q = newTables(); S.V = newTables();
+      setRange();
+      resetRun(true);
+      S.ready = true;
+      $("dataMeta").textContent = d.candles.length.toLocaleString("en-US") + "봉 · " + d.first.slice(0, 10) + " ~ " + d.last.slice(0, 10) + " (UTC) · " + (d.symbol || "") + " " + (d.interval || "");
+      renderUI(); drawChart(performance.now()); drawSpark();
+      setPlaying(true);
+      toast("실시간 학습 시작 — 탐험 100%에서 출발");
+    })
+    .catch((e) => {
+      $("chg").textContent = "데이터 로드 실패";
+      $("chg").style.color = "var(--down)";
+      $("dataMeta").textContent = String(e && e.message || e);
+      console.error(e);
+    });
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
