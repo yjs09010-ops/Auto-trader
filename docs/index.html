@@ -230,8 +230,9 @@
     <div class="ctr">
       <button class="play paused" id="btnPlay">▶ 재생</button>
       <button class="sp on" data-sp="1">1x</button>
-      <button class="sp" data-sp="6">6x</button>
-      <button class="sp" data-sp="30">30x</button>
+      <button class="sp" data-sp="10">10x</button>
+      <button class="sp" data-sp="50">50x</button>
+      <button class="sp" data-sp="200">200x</button>
       <button class="reset" id="btnReset" title="처음부터">↺</button>
     </div>
     <div class="seg">
@@ -877,7 +878,7 @@
     const dt = Math.min(120, ts - lastTs); lastTs = ts;
     if (S.playing && S.ready) {
       let acc = (S.__acc || 0) + (dt / 1000) * BASE_BPS * S.speed;
-      let n = Math.min(24, Math.floor(acc));
+      let n = Math.min(200, Math.floor(acc));
       S.__acc = acc - n;
       for (let k = 0; k < n; k++) step();
       drawChart(ts);
