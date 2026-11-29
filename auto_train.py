@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime as dt
 import json
 import time
@@ -60,10 +61,21 @@ def make_folds(df: pd.DataFrame, cfg=CONFIG, limit: int | None = None) -> list[d
     return out[-limit:] if limit else out
 
 
-def val_start_idx(train_start: int, train_end: int, cfg=CONFIG) -> int:
-    """검증구간 시작: 학습 뒤쪽 최소 35% 이면서 최근 val_days 일 (둘 중 더 이른 쪽)."""
+def val_start_idx(index: pd.DatetimeIndex, train_start: int, train_end: int, cfg=CONFIG) -> int:
+    """검증구간(정책 선택용) 시작 인덱스. 학습구간 → 검증구간 → OOS 순서는 항상 지킨다.
+
+    cfg.val_days 가 정수면: 학습구간 마지막 봉에서 뒤로 정확히 그 달력일 수만큼이 검증창.
+    (모델 학습은 그 앞부분만 쓰고, 경계에서 horizon 만큼 purge — 미래정보 누설 없음)
+    cfg.val_days 가 None 이면: 기존처럼 학습구간 뒤 val_fraction 비율.
+    """
+    lo = train_start + 1
+    if cfg.val_days:
+        t_end = index[train_end - 1]
+        t_val = t_end - pd.Timedelta(days=int(cfg.val_days))
+        v = int(index.searchsorted(t_val, side="left"))
+        return min(max(v, lo), train_end - 1)
     frac = int(train_start + (1 - cfg.val_fraction) * (train_end - train_start))
-    return frac
+    return min(max(frac, lo), train_end - 1)
 
 
 def fold_indices(index: pd.DatetimeIndex, folds: list[dict]) -> list[dict]:
@@ -120,7 +132,8 @@ def train_symbol(symbol: str, frames: dict, folds: list[dict], cfg=CONFIG,
             df = frames[(symbol, tf)]
             fi = fold_indices(pd.DatetimeIndex(df["ts"]), [fo])[0]
             tf_ind[tf] = fi
-            vs = val_start_idx(fi["train_start"], fi["train_end"], cfg)
+            vs = val_start_idx(pd.DatetimeIndex(df["ts"]), fi["train_start"], fi["train_end"], cfg)
+            tf_ind[tf]["val_start"] = vs
             m, cols = L.fit_direction_model(df, fi["train_start"], vs, tf)
             edges[tf] = L.predict_edge(m, df, cols)
             # 같은 모델을 OOS 구간에 그대로 적용 (선택에 쓴 모델과 동일해야 공정)
@@ -137,7 +150,7 @@ def train_symbol(symbol: str, frames: dict, folds: list[dict], cfg=CONFIG,
         for p in candidates:
             md = market_data(symbol, p.tf, frames[(symbol, p.tf)])
             fi = tf_ind[p.tf]
-            vs = val_start_idx(fi["train_start"], fi["train_end"], cfg)
+            vs = fi["val_start"]
             ent = p.entries_from_edge(edges[p.tf])
             sd = p.stop_distance(md.c, md.atr)
             td = p.tp_distance(md.c, md.atr)
@@ -159,6 +172,8 @@ def train_symbol(symbol: str, frames: dict, folds: list[dict], cfg=CONFIG,
                               start=fi["test_start"], end=fi["test_end"],
                               equity0=equity, fold=fo["fold"])
         met = metrics_from_trades(tr, eq, equity0=equity)
+        tf_idx = pd.DatetimeIndex(frames[(symbol, policy.tf)]["ts"])
+        val_days = float((tf_idx[fi["train_end"] - 1] - tf_idx[fi["val_start"]]).total_seconds() / 86400.0)
         if len(tr):
             all_trades.append(tr)
         if len(eq):
@@ -170,6 +185,7 @@ def train_symbol(symbol: str, frames: dict, folds: list[dict], cfg=CONFIG,
                               test_end=fi["test_end_ts"],
                               policy=policy.to_dict(), policy_str=policy.describe(),
                               val_t=val_met["tstat"], val_trades=val_met["trades"],
+                              val_days=val_days,
                               **{f"m_{k}": v for k, v in met.items()}))
         if verbose:
             print(f"  {symbol} f{fo['fold']:02d} {fi['test_start_ts'][:10]} "
@@ -249,14 +265,14 @@ def build_deploy_model(symbol: str, frames: dict, cfg=CONFIG, verbose=True) -> d
     deploy_days = max(120, cfg.wf_train_days)
     tr_start = int(idx.searchsorted(end_ts - pd.Timedelta(days=deploy_days)))
     tr_end = len(idx)
-    val_s = int(tr_start + (1 - cfg.val_fraction) * (tr_end - tr_start))
+    val_s = val_start_idx(idx, tr_start, tr_end, cfg)
 
     edges, models, tf_val = {}, {}, {}
     for tf in TIMEFRAMES:
         df = frames[(symbol, tf)]
         idx_tf = pd.DatetimeIndex(df["ts"])
         s_tf = int(idx_tf.searchsorted(end_ts - pd.Timedelta(days=deploy_days)))
-        v_tf = int(s_tf + (1 - cfg.val_fraction) * (len(idx_tf) - s_tf))
+        v_tf = val_start_idx(idx_tf, s_tf, len(idx_tf), cfg)
         tf_val[tf] = v_tf
         m, cols = L.fit_direction_model(df, s_tf, v_tf, tf)
         edges[tf] = L.predict_edge(m, df, cols)
@@ -302,10 +318,19 @@ def main():
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--no-cache", action="store_true")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--val-days", type=int, default=None,
+                    help="검증창을 학습구간 뒤쪽 정확한 달력일수로 고정 (예: 60). 미지정 시 val_fraction 비율")
+    ap.add_argument("--train-days", type=int, default=None,
+                    help="앵커드 학습구간의 최소 일수 (기본 90). 검증창을 늘릴 때의 대조군용")
     a = ap.parse_args()
 
     t0 = time.time()
-    cfg = CONFIG
+    _kw = {}
+    if a.val_days is not None:
+        _kw["val_days"] = int(a.val_days)
+    if a.train_days is not None:
+        _kw["wf_train_days"] = int(a.train_days)
+    cfg = dataclasses.replace(CONFIG, **_kw) if _kw else CONFIG
     print(f"== zero-prior auto_train {dt.datetime.now():%Y-%m-%d %H:%M} ==")
     frames = {}
     for s in a.symbols:
@@ -318,10 +343,14 @@ def main():
                            limit=(a.max_folds or (3 if a.quick else None)))
     print(f"[folds] {len(folds_all)}개 {folds_all[0]['test_start_ts']:%Y-%m-%d} ~ "
           f"{folds_all[-1]['test_end_ts']:%Y-%m-%d}")
+    print(f"[val] " + (f"최근 {cfg.val_days}달력일 고정 (val_days)" if cfg.val_days
+                      else f"학습구간 뒤 {cfg.val_fraction:.0%} (val_fraction)"))
 
     results = {}
+    _val_tag = f"_val{cfg.val_days}" if cfg.val_days else ""
+    _tr_tag = f"_t{cfg.wf_train_days}" if a.train_days else ""
     for s in a.symbols:
-        cp = CACHE / f"{s}_zero.pkl"
+        cp = CACHE / f"{s}_zero{_val_tag}{_tr_tag}.pkl"
         if cp.exists() and not a.no_cache:
             r = pd.read_pickle(cp)
             print(f"[cache] {s}")
@@ -378,6 +407,11 @@ def main():
         "initial_equity": cfg.initial_equity, "currency": cfg.initial_equity_ccy,
         "data_start": cfg.data_start, "data_end": cfg.data_end,
         "margin_mode": cfg.margin_mode,
+        "procedure": {"train_days": cfg.wf_train_days, "val_days": cfg.val_days,
+                      "val_fraction": cfg.val_fraction, "test_days": cfg.wf_test_days,
+                      "step_days": cfg.wf_step_days,
+                      "candidates": a.candidates or cfg.search_candidates,
+                      "folds": len(folds_all)},
         "gate": {"min_tstat": cfg.gate_min_tstat, "min_profit_factor": cfg.gate_min_profit_factor,
                  "max_drawdown_pct": cfg.gate_max_drawdown_pct,
                  "min_positive_fold_pct": cfg.gate_min_positive_fold_pct,
@@ -399,7 +433,7 @@ def main():
     CONFIG.active_model_path.write_text(json.dumps(active, ensure_ascii=False, indent=2, default=str))
     print(f"\n[active_model] {status} → {CONFIG.active_model_path}")
 
-    report = write_report(results, frozen, bench, port, active, a, frames, folds_all)
+    report = write_report(results, frozen, bench, port, active, a, frames, folds_all, cfg)
     plot_equity(results, port, bench, CONFIG.outputs_dir / "equity_curve.png")
     plot_trades(results, frames, CONFIG.outputs_dir / "chart_trades.png")
 
@@ -524,10 +558,9 @@ def plot_trades(results, frames, path, days: int = 150):
 
 
 # ------------------------------------------------------------------ report
-def write_report(results, frozen, bench, port, active, args, frames, folds) -> "Path":
+def write_report(results, frozen, bench, port, active, args, frames, folds, cfg=CONFIG) -> "Path":
     L_ = []
     A = L_.append
-    cfg = CONFIG
     A("# 제로 상태 자기학습 자동매매 — 2년 워크포워드 OOS 리포트\n")
     A(f"- 생성: {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M UTC}")
     A(f"- 데이터: Binance USDT-M 무기한선물 실제 OHLCV 15m/1h/4h/1d + 실제 펀딩레이트 + OI/롱숏 + F&G, "
@@ -538,7 +571,13 @@ def write_report(results, frozen, bench, port, active, args, frames, folds) -> "
       f"{cfg.slippage_bps:.0f}bp 편도, 8시간 펀딩 정산 반영")
     A(f"- OOS: {folds[0]['test_start_ts']:%Y-%m-%d} ~ {folds[-1]['test_end_ts']:%Y-%m-%d}, "
       f"{len(folds)}폴드 (학습 {cfg.wf_train_days}일 → 검증 → OOS {cfg.wf_test_days}일, "
-      f"{cfg.wf_step_days}일 전진)\n")
+      f"{cfg.wf_step_days}일 전진)")
+    _vd = [fr["val_days"] for r in results.values() for fr in r["fold_rows"]]
+    _vkind = (f"학습구간 마지막 봉에서 뒤로 **정확히 {cfg.val_days}달력일** 고정" if cfg.val_days
+              else f"학습구간 뒤 {cfg.val_fraction:.0%} 비율")
+    A(f"- 검증창(정책 선택용, OOS 아님): {_vkind}"
+      + (f" · 실제 {min(_vd):.0f}~{max(_vd):.0f}일 (평균 {sum(_vd)/len(_vd):.1f}일)" if _vd else ""))
+    A("")
 
     A("## 0. 결론\n")
     A(f"**판정: `{active['status']}`**")
@@ -566,12 +605,12 @@ def write_report(results, frozen, bench, port, active, args, frames, folds) -> "
           "돌아가며 신규 진입을 하지 않는다. 이 상태에서 레버리지·손절·익절을 억지로 켜지 않는다.\n")
 
     A("## 1. 학습된 정책 (폴드별로 스스로 고른 값)\n")
-    A("| 심볼 | 폴드 | OOS | 타임프레임 | 진입임계 | 레버리지 | 손절 | 익절 | 트레일 | 보유(봉) | 일자청산 | 거래 | 순손익 | t |")
-    A("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    A("| 심볼 | 폴드 | OOS | 검증일 | 타임프레임 | 진입임계 | 레버리지 | 손절 | 익절 | 트레일 | 보유(봉) | 일자청산 | 거래 | 순손익 | t |")
+    A("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for s, r in results.items():
         for fr in r["fold_rows"]:
             p = fr["policy"]
-            A(f"| {s} | {fr['fold']} | {fr['test_start'][:10]} | {p['tf']} | {p['entry_thr']:g} | "
+            A(f"| {s} | {fr['fold']} | {fr['test_start'][:10]} | {fr.get('val_days', 0):.0f} | {p['tf']} | {p['entry_thr']:g} | "
               f"{p['leverage']:g}x | {p['stop_type']}{p['stop_val']:g} | {p['tp_type']}{p['tp_val']:g} | "
               f"{p['trail_atr']:g} | {p['max_hold']} | {'O' if p['intraday_flat'] else 'X'} | "
               f"{fr['m_trades']} | ${fr['m_net_profit_usd']:+,.0f} | {fr['m_tstat']:+.2f} |")
@@ -598,8 +637,9 @@ def write_report(results, frozen, bench, port, active, args, frames, folds) -> "
     A("")
 
     A("## 3. 최근 구간 재선택 후보 (배포 후보 / 그림자)\n")
-    A("봇이 지금 시점에 쓸 정책(최근 120일 학습 → 최근 30일 검증으로 재선택). "
-      "게이트를 통과하지 못했으므로 **실거래에는 쓰지 않고 paper 재생에만** 쓴다.\n")
+    A("봇이 지금 시점에 쓸 정책(최근 120일 학습 → 최근 "
+      f"{cfg.val_days if cfg.val_days else '30'}일 검증으로 재선택). "
+      "게이트를 통과하지 못했으면 **실거래에는 쓰지 않고 paper 재생에만** 쓴다.\n")
     A("| 심볼 | 후보 정책 | 검증 t | 검증 거래 |")
     A("|---|---|---|---|")
     for s, m in (active.get("shadow_models") or {}).items():
@@ -622,7 +662,9 @@ def write_report(results, frozen, bench, port, active, args, frames, folds) -> "
     A("- 펀딩: 보유 중 00/08/16 UTC 정산을 실제 정산레이트로 손익에 반영.")
     A("")
     A("### 한계\n")
-    A("- 30일 폴드라 검증 표본이 작고, 그 위에서 정책을 고르므로 선택 분산이 크다. "
+    A(f"- OOS 폴드는 {cfg.wf_test_days}일이고, 정책은 검증창("
+      f"{str(cfg.val_days)+'일 고정' if cfg.val_days else f'{cfg.val_fraction:.0%} 비율'}) "
+      "위에서 고른다. 검증 표본이 작을수록 선택 분산이 커진다. "
       "그래서 같은 절차를 반복하는 워크포워드 성과(위 표)를 판정 기준으로 삼았다.")
     A("- 시장 상태 → 기대수익 모델의 OOS 정보계수(IC)는 15m/1h/4h 에서 0.00~0.05 수준으로, "
       "비용(왕복 6~9bp × 레버리지)을 넘길 만큼 크지 않았다.")

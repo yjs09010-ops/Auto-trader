@@ -43,6 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 LOGS = ROOT / "logs"
 OUTPUTS = ROOT / "outputs"
+DOCS = ROOT / "docs"
 STATE_DIR = ROOT / "state"
 MODELS = ROOT / "models"
 
@@ -797,6 +798,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "ts": iso_now()})
         if path == "/favicon.ico":
             return self._send(204, b"", "image/x-icon")
+        # 픽셀 트레이더 AI (실시간 학습 시뮬레이터) — docs/ 를 그대로 서빙
+        if path in ("/pixel", "/pixel/", "/docs", "/docs/"):
+            index = DOCS / "index.html"
+            if not index.is_file():
+                return self._json({"ok": False, "error": "docs/index.html 없음"}, 404)
+            try:
+                body = index.read_bytes()
+            except OSError as e:
+                return self._json({"ok": False, "error": str(e)}, 500)
+            return self._send(200, body, "text/html; charset=utf-8")
+        if path.startswith("/pixel/"):
+            return self._file(DOCS, path[len("/pixel/"):])
         if path.startswith("/outputs/"):
             return self._file(OUTPUTS, path[len("/outputs/"):])
         if path.startswith("/logs/"):
@@ -974,6 +987,7 @@ svg.curve{width:100%;height:auto;display:block}
     <span id="hdr-conn" class="chip">연결 중</span>
     <span id="hdr-count" class="chip mono">__REFRESH_MS__ms</span>
     <button id="pause-btn" class="ghost" type="button">일시정지</button>
+    <a class="ghost" href="/pixel" target="_blank" rel="noopener" style="text-decoration:none">🎮 픽셀 트레이더 AI</a>
   </div>
 </header>
 
@@ -1619,7 +1633,9 @@ load();
 def main(argv: list[str] | None = None) -> int:
     global REFRESH_SEC, VERBOSE
     ap = argparse.ArgumentParser(description="auto-trader 실시간 웹 대시보드")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("DASHBOARD_PORT", 8080)))
+    ap.add_argument("--port", type=int,
+                    default=int(os.environ.get("PORT") or os.environ.get("DASHBOARD_PORT", 8080)),
+                    help="포트. Render 같은 클라우드는 $PORT 를 자동 주입한다(우선 사용)")
     ap.add_argument("--host", default=os.environ.get("DASHBOARD_HOST", "127.0.0.1"))
     ap.add_argument("--refresh", type=float, default=float(os.environ.get("DASHBOARD_REFRESH", 5)),
                     help="화면 갱신 주기(초), 기본 5")

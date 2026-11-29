@@ -51,6 +51,7 @@ class Config:
     wf_test_days: int = 30
     wf_step_days: int = 30
     val_fraction: float = 0.30             # 학습구간 뒤 30% 는 정책 선택용 (OOS 아님)
+    val_days: int | None = None            # 정수면 학습구간 뒤쪽 '정확히 N달력일'을 검증창으로 (val_fraction 대신)
     search_candidates: int = 100           # 폴드마다 뽑는 정책 후보 수
     search_seed: int = 7
 

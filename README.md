@@ -34,11 +34,13 @@ BTC/USDT·ETH/USDT 무기한선물을 **스스로 학습해서** 매매하는 �
 ## 2. 검증 방식 (워크포워드, 미래 참조 0)
 
 ```
-데이터 시작 ── 학습(확장) ── 검증(뒤 30%) ── OOS 30일 ──▶ 30일 전진
+데이터 시작 ── 학습(확장) ── 검증(뒤 30% 또는 --val-days N일) ── OOS 30일 ──▶ 30일 전진
 ```
 - 학습은 데이터 시작부터 **앵커드 확장**(최소 90일 → 30일씩 증가).
-- 폴드마다: 모델 학습(학습구간 앞 70%, 라벨 지평만큼 purge) → 뒤 30%에서 정책 후보 탐색
+- 폴드마다: 모델 학습(검증창 앞부분, 라벨 지평만큼 purge) → 검증창에서 정책 후보 탐색
   → **다음 30일 OOS**에 선택된 정책 하나만 적용.
+- 검증창 길이는 기본이 학습구간의 뒤 30%입니다. `--val-days 60` 처럼 주면 **학습구간 마지막 봉에서
+  뒤로 정확히 그 달력일 수**가 검증창이 됩니다(폴드·OOS 구간은 그대로라 30일/60일 검증창을 같은 OOS에서 비교할 수 있음).
 - OOS 구간은 모델 학습에도, 정책 선택에도 쓰이지 않습니다.
 - 라벨(미래수익)은 학습구간 안에서만, 경계에서 horizon 만큼 잘라냅니다.
 
@@ -69,6 +71,7 @@ pip install -r requirements.txt          # ccxt 는 실거래 때만 필요
 
 python3 data.py                          # 실제 데이터 내려받기(캐시)
 python3 auto_train.py                    # 2년 워크포워드 학습·검증 + 게이트 판정 (~2분/심볼)
+python3 auto_train.py --val-days 60      # 검증창을 60일로 고정 (30일 대비 실험)
 python3 auto_train.py --quick            # 최근 3폴드만 빠르게 점검
 
 python3 paper_sim.py --days 120          # 실제 과거 차트로 $10,000 페이퍼 재생
@@ -89,6 +92,8 @@ python3 dashboard.py                     # 웹 대시보드 http://127.0.0.1:808
 | `outputs/equity_curve.png` | OOS 자본곡선($10,000) + 포트폴리오 |
 | `outputs/chart_trades.png` | 실제 가격 차트 위 진입/청산 마커 + 자본곡선 |
 | `outputs/paper_sim.png`, `paper_sim_trades.csv` | 실제 봉 페이퍼 재생 체결 로그·차트 |
+| `outputs/val_window_comparison.md` | 검증창 30일·60일·대조군·이전 실행 비교 (같은 OOS에서) |
+| `outputs/auto_train_report_prev_frac30.md` | 이전 실행(검증창 = 학습구간 뒤 30% 비율) 원본 리포트 사본 |
 | `logs/trades.csv` | 봇이 실제로 낸(또는 흉내낸) 주문·체결 로그 |
 
 ## 5. 24/7 운영
@@ -172,8 +177,11 @@ python3 llm_advisor.py --check BTCUSDT
 
 ## 8. 한계 (정직하게)
 
-- 30일 폴드 단위 검증은 표본이 작아 정책 선택 분산이 큽니다. 그래서 게이트가 엄격하고,
-  통과하지 못하면 현금 보유가 정답입니다.
+- 30일 폴드 단위 검증은 표본이 작아 정책 선택 분산이 큽니다. 검증창을 60일로 늘려도
+  ("`outputs/val_window_comparison.md`") 순손익은 부호도 크기도 크게 흔들릴 뿐 게이트를 넘지 못했습니다.
+  그래서 게이트가 엄격하고, 통과하지 못하면 현금 보유가 정답입니다.
+- 시장 상태 → 기대수익 모델의 OOS 정보계수(IC)는 0에 가깝고 부호도 폴드·심볼마다 바뀝니다(대략 −0.02 ~ +0.06).
+  왕복 비용(6~9bp × 레버리지)을 넘을 만큼 크지 않습니다.
 - 봉 고저 기반 체결 근사이며 호가 깊이·부분체결·펀딩 예측은 반영하지 않습니다.
 - 과거 성과는 미래를 보장하지 않습니다. ACTIVE 가 되어도 paper 선행이 필요합니다.
 - 현재 데이터는 Binance Vision 덤프(약 2일 지연)와 Bitget 공개 API(실시간)를 함께 씁니다.
@@ -225,3 +233,30 @@ python3 auto_train.py >> logs/train.log 2>&1
 ```bash
 python3 test_dashboard.py
 ```
+
+## 10. 무료 클라우드(Render)에 올려 폰에서 열기
+
+집 PC를 켜두지 않아도 보이도록, 대시보드만 Render 무료 웹 서비스로 띄웁니다.
+저장소에 `render.yaml`(Blueprint)이 있어서 **New → Blueprint → 이 저장소 선택**만 하면 됩니다.
+
+1. GitHub 에 이 저장소를 push (`origin main`).
+2. [render.com](https://render.com) 로그인 → **New +** → **Blueprint** → `Auto-trader` 저장소 선택.
+3. `render.yaml` 이 자동으로 읽혀 `auto-trader-dashboard` 서비스가 생성됩니다.
+   - runtime: Python · plan: **Free**
+   - build: `pip install -r requirements.txt`
+   - start: `python3 dashboard.py --host 0.0.0.0 --port $PORT`
+4. 배포가 끝나면 `https://auto-trader-dashboard-xxxx.onrender.com` 주소가 나옵니다.
+   폰 브라우저에 저장하거나 홈 화면에 추가하면 앱처럼 열립니다.
+5. 이후 `main` 에 push 할 때마다 자동 재배포됩니다.
+
+`--port` 는 `$PORT` → `$DASHBOARD_PORT` → `8080` 순서로 읽으므로 Render 가 넣어주는 포트를 그대로 씁니다.
+(로컬에서는 지금처럼 `python3 dashboard.py` = `127.0.0.1:8080`)
+
+알아둘 점:
+- 무료 플랜은 **약 15분 미사용 시 잠들고**, 다시 열면 첫 화면까지 30~60초 걸립니다.
+- 클라우드에서는 화면이 **읽기 전용**입니다. 제어 버튼(`paper-once`, 재학습)은 loopback 전용이라
+  Render 에서는 눌러도 실행되지 않습니다(실행은 집 PC에서).
+- 보이는 내용은 저장소에 커밋된 `models/active_model.json`·`outputs/*` 기준입니다.
+  재학습 결과를 반영하려면 커밋·푸시해야 화면이 바뀝니다.
+- 대시보드는 API 키가 필요 없습니다(공개 시세만 조회). `.env` 는 올리지 마세요.
+
