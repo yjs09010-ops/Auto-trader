@@ -871,7 +871,50 @@
     else { mb.className = "badge oos"; mb.textContent = "🔍 검증 OOS"; }
   }
 
-  let uiAcc = 0, lastTs = 0;
+  const STORAGE_KEY = "pixel_trader_q_v1";
+  function serMap(m) {
+    const o = {};
+    for (const [k, v] of m.entries()) o[k] = Array.from(v);
+    return o;
+  }
+  function deserMap(m, o, ctor) {
+    if (!o) return;
+    for (const k of Object.keys(o)) m.set(k, new ctor(o[k]));
+  }
+  function saveLS() {
+    try {
+      if (!S.Q || !S.V) return;
+      const payload = {
+        v: 1,
+        eps: S.eps, bars: S.bars, episodes: S.episodes,
+        runReturns: S.runReturns.slice(-200),
+        stats: S.stats,
+        Q: { dir: serMap(S.Q.dir), lev: serMap(S.Q.lev), sl: serMap(S.Q.sl), tp: serMap(S.Q.tp) },
+        V: { dir: serMap(S.V.dir), lev: serMap(S.V.lev), sl: serMap(S.V.sl), tp: serMap(S.V.tp) }
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+  function loadLS() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const p = JSON.parse(raw);
+      if (!p || p.v !== 1 || !p.Q || !p.V) return false;
+      S.eps = typeof p.eps === "number" ? p.eps : 1;
+      S.bars = p.bars || 0;
+      S.episodes = p.episodes || 0;
+      S.runReturns = Array.isArray(p.runReturns) ? p.runReturns : [];
+      if (p.stats) Object.assign(S.stats, p.stats);
+      for (const t of ["dir", "lev", "sl", "tp"]) {
+        deserMap(S.Q[t], p.Q[t], Float32Array);
+        deserMap(S.V[t], p.V[t], Uint16Array);
+      }
+      return true;
+    } catch (_) { return false; }
+  }
+
+  let uiAcc = 0, lsAcc = 0, lastTs = 0;
   function loop(ts) {
     requestAnimationFrame(loop);
     if (!lastTs) lastTs = ts;
@@ -883,8 +926,9 @@
       for (let k = 0; k < n; k++) step();
       drawChart(ts);
       drawSpark();
-      uiAcc += dt;
+      uiAcc += dt; lsAcc += dt;
       if (uiAcc > 90) { uiAcc = 0; renderUI(); }
+      if (lsAcc > 1500) { lsAcc = 0; saveLS(); }
     } else {
       // 정지 상태: 캐릭터 애니메이션만
       if (S.ready) { drawChart(ts); uiAcc += dt; if (uiAcc > 400) { uiAcc = 0; renderUI(); } }
@@ -924,10 +968,11 @@
 
   $("btnReset").addEventListener("click", () => {
     if (!S.ready) return;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
     resetRun(false);
     setPlaying(true);
     renderUI(); drawChart(performance.now()); drawSpark();
-    toast("학습을 처음부터 다시 시작합니다");
+    toast("저장된 학습을 지우고 처음부터 다시 시작합니다");
   });
 
   function setMode(m) {
@@ -945,6 +990,8 @@
   $("btnTrain").addEventListener("click", () => S.mode !== "train" && setMode("train"));
   $("btnOos").addEventListener("click", () => S.mode !== "oos" && setMode("oos"));
 
+  window.addEventListener("beforeunload", saveLS);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveLS(); });
   window.addEventListener("resize", () => { drawChart(performance.now()); drawSpark(); });
 
   /* ============================================================
@@ -969,13 +1016,14 @@
       S.C = d.candles; S.N = d.candles.length; S.meta = d;
       precompute(S.C);
       S.Q = newTables(); S.V = newTables();
+      const restored = loadLS();
       setRange();
       resetRun(true);
       S.ready = true;
       $("dataMeta").textContent = d.candles.length.toLocaleString("en-US") + "봉 · " + d.first.slice(0, 10) + " ~ " + d.last.slice(0, 10) + " (UTC) · " + (d.symbol || "") + " " + (d.interval || "");
       renderUI(); drawChart(performance.now()); drawSpark();
       setPlaying(true);
-      toast("실시간 학습 시작 — 탐험 100%에서 출발");
+      toast(restored ? ("저장된 학습 이어하기 — 회차 " + S.episodes + " · 탐험 " + Math.round(S.eps * 100) + "%") : "실시간 학습 시작 — 탐험 100%에서 출발");
     })
     .catch((e) => {
       $("chg").textContent = "데이터 로드 실패";
