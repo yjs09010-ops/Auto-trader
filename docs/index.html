@@ -70,9 +70,10 @@
   .card.wide{grid-column:1 / -1;}
   .card h2{
     margin:0 0 5px; font-size:9.5px; font-weight:600; color:var(--dim);
-    letter-spacing:1.2px; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;
+    letter-spacing:1.2px; text-transform:uppercase; display:flex; flex-wrap:wrap; gap:1px 6px;
+    justify-content:space-between; align-items:baseline;
   }
-  .card h2 em{font-style:normal; color:var(--dim2); font-size:9px; letter-spacing:.6px;}
+  .card h2 em{font-style:normal; color:var(--dim2); font-size:9px; letter-spacing:.6px; text-align:right; margin-left:auto;}
   .big{font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:0;}
   .big.up{color:var(--up);} .big.down{color:var(--down);} .big.neutral{color:var(--txt);}
   .row{display:flex; justify-content:space-between; gap:6px; font-size:11px; padding:1.5px 0;}
@@ -193,7 +194,7 @@
 
     <div class="card wide" id="cardEq">
       <h2>AI 계좌 <em>시드 $10,000 · 단순보유 1배 대조</em></h2>
-      <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px; flex-wrap:wrap;">
         <div><div class="big" id="eqNow">$10,000</div><div class="kv" style="margin-top:1px"><span id="eqRet">0.00%</span><span id="eqDiff">vs 보유 —</span></div></div>
         <div style="text-align:right; font-size:11px; color:var(--dim);">
           <div>단순보유 <b id="bhNow" style="color:var(--txt)">$10,000</b></div>
