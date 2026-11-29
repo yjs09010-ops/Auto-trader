@@ -643,7 +643,7 @@
     }
     for (const L of levels) {
       let y = Math.round(Y(L.v)) + 0.5, out = 0, ly = y;
-      if (L.v > mx) { y = padT + 1.5; out = 1; ly = padT + 20; }
+      if (L.v > mx) { y = padT + 1.5; out = 1; ly = padT + 30; }
       else if (L.v < mn) { y = padT + plotH - 1.5; out = -1; ly = padT + plotH - 15; }
       cctx.save();
       cctx.setLineDash(L.dash);
